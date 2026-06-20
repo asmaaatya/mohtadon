@@ -4,7 +4,7 @@ import 'package:animate_do/animate_do.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../home/home.dart';
+import '../../../Home/home.dart';
 import '../../splash.dart';
 
 class SplashScreen extends BaseView<SplashCubit, SplashState> {
