@@ -4,7 +4,6 @@ import 'package:equatable/equatable.dart';
 import '../../home.dart';
 
 class GetHomeUseCase extends BaseUseCase<GetHomeResponse, GetHomeRequest> {
-
   GetHomeUseCase(this.repository);
   final BaseHomeRepository repository;
 

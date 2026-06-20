@@ -3,7 +3,6 @@
 import 'package:equatable/equatable.dart';
 
 class SplashEntity extends Equatable {
-
   const SplashEntity({required this.id, required this.name});
   final int id;
   final String name;

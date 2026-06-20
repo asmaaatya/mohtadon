@@ -1,14 +1,208 @@
 // GENERATED FILE - DO NOT EDIT
 
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
+import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
+import 'package:mohtadon/core/services/location_service.dart';
 import '../../home.dart';
 part 'home_state.dart';
 
 class HomeCubit extends BaseCubit<HomeState> {
-  HomeCubit(this.getHomeUseCase) : super(const HomeState());
+  HomeCubit(this.getHomeUseCase, this.getDayPrayerTimesUseCase)
+    : super(const HomeState());
 
+  final GetDayPrayerTimesUseCase getDayPrayerTimesUseCase;
   final GetHomeUseCase getHomeUseCase;
 
+  Timer? _timer;
+
+  @override
+  Future<void> initState() async {
+    super.initState();
+    await _initHome();
+  }
+
+  Future<void> _initHome() async {
+    await loadTodayContent();
+    await getDayPrayerTimesHome();
+    _startTimer();
+  }
+
+  Future<void> loadTodayContent() async {
+    try {
+      final duaaString = await rootBundle.loadString('assets/duaa/duaa.json');
+      final ayatString = await rootBundle.loadString('assets/quran/ayat.json');
+
+      final duaaData = jsonDecode(duaaString)['data'] as List;
+      final ayatData = jsonDecode(ayatString)['data'] as List;
+
+      final random = Random();
+      final randomDuaa = duaaData[random.nextInt(duaaData.length)]['text'];
+      final randomAya = ayatData[random.nextInt(ayatData.length)]['text'];
+
+      emit(state.copyWith(randomDuaa: randomDuaa, randomAya: randomAya));
+    } catch (e) {
+      // Ignore if assets missing or parsing fails for now
+    }
+  }
+
+  void _startTimer() {
+    _timer?.cancel();
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      _updateTimeAndPrayer();
+    });
+    _updateTimeAndPrayer();
+  }
+
+  void _updateTimeAndPrayer() {
+    final now = DateTime.now();
+    final formatter = DateFormat('EEEE, d MMMM y', 'ar');
+    final currentDateStr = formatter.format(now);
+
+    if (state.dayPrayerTimes != null) {
+      _calculateNextPrayer(now, state.dayPrayerTimes!);
+    } else {
+      emit(state.copyWith(currentDate: currentDateStr));
+    }
+  }
+
+  void _calculateNextPrayer(
+    DateTime now,
+    GetDayPrayerTimesResponse prayerTimes,
+  ) {
+    DateTime parseTime(String timeStr) {
+      final parts = timeStr.split(':');
+      return DateTime(
+        now.year,
+        now.month,
+        now.day,
+        int.parse(parts[0]),
+        int.parse(parts[1]),
+      );
+    }
+
+    final fajr = parseTime(prayerTimes.fajr);
+    final dhuhr = parseTime(prayerTimes.dhuhr);
+    final asr = parseTime(prayerTimes.asr);
+    final maghrib = parseTime(prayerTimes.maghrib);
+    final isha = parseTime(prayerTimes.isha);
+
+    AppLogger.debug('TRACE: Parsed times - Fajr: \$fajr, Isha: \$isha');
+    AppLogger.debug('TRACE: Current time - now: \$now');
+
+    String nextName = '';
+    DateTime? nextTime;
+    String lastPrayerName = '';
+    DateTime? lastTime;
+
+    if (now.isBefore(fajr)) {
+      nextName = 'الفجر';
+      nextTime = fajr;
+      lastPrayerName = 'العشاء';
+    } else if (now.isBefore(dhuhr)) {
+      nextName = 'الظهر';
+      nextTime = dhuhr;
+      lastPrayerName = 'الفجر';
+      lastTime = fajr;
+    } else if (now.isBefore(asr)) {
+      nextName = 'العصر';
+      nextTime = asr;
+      lastPrayerName = 'الظهر';
+      lastTime = dhuhr;
+    } else if (now.isBefore(maghrib)) {
+      nextName = 'المغرب';
+      nextTime = maghrib;
+      lastPrayerName = 'العصر';
+      lastTime = asr;
+    } else if (now.isBefore(isha)) {
+      nextName = 'العشاء';
+      nextTime = isha;
+      lastPrayerName = 'المغرب';
+      lastTime = maghrib;
+    } else {
+      nextName = 'الفجر';
+      nextTime = fajr.add(const Duration(days: 1)); // tomorrow's fajr
+      lastPrayerName = 'العشاء';
+      lastTime = isha;
+    }
+
+    AppLogger.debug('TRACE: nextName determined as: $nextName');
+
+    final diff = nextTime.difference(now);
+    final remainingStr =
+        "${diff.inHours.toString().padLeft(2, '0')}:${(diff.inMinutes % 60).toString().padLeft(2, '0')}:${(diff.inSeconds % 60).toString().padLeft(2, '0')}";
+
+    double percentage = 0.0;
+    if (lastTime != null) {
+      final totalDiff = nextTime.difference(lastTime).inSeconds;
+      final passedDiff = now.difference(lastTime).inSeconds;
+      if (totalDiff > 0) {
+        percentage = passedDiff / totalDiff;
+      }
+    }
+
+    final formatter = DateFormat('EEEE, d MMMM y', 'ar');
+    final currentDateStr = formatter.format(now);
+
+    AppLogger.debug('TRACE: About to emit state with nextSalahName: $nextName');
+
+    emit(
+      state.copyWith(
+        nextSalahName: nextName,
+        nextSalahTime: DateFormat('hh:mm a').format(nextTime),
+        currentTimeAndNextSalahTimeDifference: remainingStr,
+        thePercentageBetweenCurrentTimeAndNextSalahTime: percentage.toString(),
+        doYouPrayTheLastSalah: 'هل صليت $lastPrayerName؟',
+        currentDate: currentDateStr,
+      ),
+    );
+  }
+
+  Future<void> getDayPrayerTimesHome() async {
+    emit(state.copyWith(pageState: PageState.loading));
+    try {
+      final todayStr = DateFormat('dd-MM-yyyy').format(DateTime.now());
+
+      // Get current location, fallback to Mecca coordinates
+      final position = await LocationService.getCurrentLocation();
+      final lat = position?.latitude ?? 21.4225;
+      final lng = position?.longitude ?? 39.8262;
+
+      final result = await getDayPrayerTimesUseCase(
+        GetDayPrayerTimesRequest(date: todayStr, latitude: lat, longitude: lng),
+      );
+      result.fold(
+        (failure) {
+          AppLogger.debug(
+            'TRACE: getDayPrayerTimesHome FAILED: \${failure.message}',
+          );
+          emit(
+            state.copyWith(
+              pageState: PageState.errorWithSnackBar,
+              failure: failure,
+            ),
+          );
+        },
+        (data) {
+          AppLogger.debug(
+            'TRACE: getDayPrayerTimesHome SUCCESS. Fajr: \${data.fajr}, Isha: \${data.isha}',
+          );
+          emit(
+            state.copyWith(pageState: PageState.success, dayPrayerTimes: data),
+          );
+          _updateTimeAndPrayer();
+        },
+      );
+    } catch (e) {
+      AppLogger.debug('TRACE: getDayPrayerTimesHome EXCEPTION: \$e\\n\$st');
+      emit(state.copyWith(pageState: PageState.errorWithSnackBar));
+    }
+  }
+
   Future<void> getHome() async {
+    // Keep it just in case something uses it
     emit(state.copyWith(pageState: PageState.loading));
     try {
       final result = await getHomeUseCase(const GetHomeRequest(id: 1));
@@ -24,5 +218,11 @@ class HomeCubit extends BaseCubit<HomeState> {
     } catch (_) {
       emit(state.copyWith(pageState: PageState.errorWithSnackBar));
     }
+  }
+
+  @override
+  Future<void> close() {
+    _timer?.cancel();
+    return super.close();
   }
 }

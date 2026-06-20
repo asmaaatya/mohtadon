@@ -4,6 +4,9 @@ import '../../home.dart';
 
 abstract class BaseHomeRemoteDataSource {
   Future<Result<GetHomeResponse>> getHome(GetHomeRequest params);
+  Future<Result<GetDayPrayerTimesResponse>> getDayPrayerTimes(
+    GetDayPrayerTimesRequest params,
+  );
 }
 
 class HomeRemoteDataSource implements BaseHomeRemoteDataSource {
@@ -14,6 +17,19 @@ class HomeRemoteDataSource implements BaseHomeRemoteDataSource {
       query: params.toJson(),
       fromJson: (data) {
         return GetHomeResponse.fromJson(data);
+      },
+    );
+  }
+
+  @override
+  Future<Result<GetDayPrayerTimesResponse>> getDayPrayerTimes(
+    GetDayPrayerTimesRequest params,
+  ) async {
+    return await DioHelper.getData(
+      endPoint: 'http://api.aladhan.com/v1/timings/${params.date}',
+      query: params.toJson(),
+      fromJson: (data) {
+        return GetDayPrayerTimesResponse.fromJson(data);
       },
     );
   }

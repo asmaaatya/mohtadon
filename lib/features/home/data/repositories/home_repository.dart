@@ -10,4 +10,11 @@ class HomeRepository extends BaseHomeRepository {
   Future<Result<GetHomeResponse>> getHome(params) async {
     return await baseHomeRemoteDataSource.getHome(params);
   }
+
+  @override
+  Future<Result<GetDayPrayerTimesResponse>> getDayPrayerTimes(
+    GetDayPrayerTimesRequest params,
+  ) async {
+    return await baseHomeRemoteDataSource.getDayPrayerTimes(params);
+  }
 }

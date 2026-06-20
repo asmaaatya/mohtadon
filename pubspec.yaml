@@ -48,6 +48,9 @@ dependencies:
     git:
       url: https://github.com/muhamaadessam/essam_shared.git
       ref: v1.0.1+19
+  intl: ^0.20.2
+  geolocator: ^14.0.2
+  google_fonts: ^8.1.0
 
 
 dev_dependencies:
@@ -87,3 +90,5 @@ flutter:
 
   assets:
     - assets/png/
+    - assets/duaa/
+    - assets/quran/

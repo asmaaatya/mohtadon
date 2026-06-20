@@ -3,7 +3,6 @@
 import '../../splash.dart';
 
 class SplashRepository extends BaseSplashRepository {
-
   SplashRepository(this.baseSplashRemoteDataSource);
   final BaseSplashRemoteDataSource baseSplashRemoteDataSource;
 
