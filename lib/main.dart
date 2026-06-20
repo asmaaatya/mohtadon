@@ -2,15 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:intl/date_symbol_data_local.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:mohtadon/core/services_locator.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:mohtadon/core/core.dart';
 import 'package:mohtadon/features/splash/splash.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('ar', null);
   ServicesLocator().init();
+  await HomeWidgetService.init();
   await EssamConfig.init(
     baseUrl: '',
     enableNotifications: false,

@@ -5,7 +5,6 @@ import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
-import 'package:mohtadon/core/services/location_service.dart';
 import '../../home.dart';
 part 'home_state.dart';
 
@@ -20,7 +19,7 @@ class HomeCubit extends BaseCubit<HomeState> {
 
   @override
   Future<void> initState() async {
-    super.initState();
+    await super.initState();
     await _initHome();
   }
 
@@ -157,6 +156,14 @@ class HomeCubit extends BaseCubit<HomeState> {
         doYouPrayTheLastSalah: 'هل صليت $lastPrayerName؟',
         currentDate: currentDateStr,
       ),
+    );
+
+    HomeWidgetService.updateNextPrayer(
+      name: nextName,
+      time: DateFormat('hh:mm a').format(nextTime),
+      remainingTime: remainingStr,
+      progress: percentage,
+      targetTimeMillis: nextTime.millisecondsSinceEpoch,
     );
   }
 

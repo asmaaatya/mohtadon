@@ -10,5 +10,6 @@
     "dart.analysisExcludedFolders": [
         "build",
         ".dart_tool"
-    ]
+    ],
+    "java.configuration.updateBuildConfiguration": "interactive"
 }

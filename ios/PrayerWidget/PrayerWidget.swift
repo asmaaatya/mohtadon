@@ -1,57 +1,110 @@
-//
-//  PrayerWidget.swift
-//  PrayerWidget
-//
-//  Created by Muhammad Essam on 20/06/2026.
-//
-
 import WidgetKit
 import SwiftUI
 
-struct Provider: AppIntentTimelineProvider {
-    func placeholder(in context: Context) -> SimpleEntry {
-        SimpleEntry(date: Date(), configuration: ConfigurationAppIntent())
+struct Provider: TimelineProvider {
+    func placeholder(in context: Context) -> PrayerEntry {
+        PrayerEntry(date: Date(), name: "الفجر", time: "04:30 ص", targetDate: Date().addingTimeInterval(3600), progress: 0.5)
     }
 
-    func snapshot(for configuration: ConfigurationAppIntent, in context: Context) async -> SimpleEntry {
-        SimpleEntry(date: Date(), configuration: configuration)
-    }
-    
-    func timeline(for configuration: ConfigurationAppIntent, in context: Context) async -> Timeline<SimpleEntry> {
-        var entries: [SimpleEntry] = []
-
-        // Generate a timeline consisting of five entries an hour apart, starting from the current date.
-        let currentDate = Date()
-        for hourOffset in 0 ..< 5 {
-            let entryDate = Calendar.current.date(byAdding: .hour, value: hourOffset, to: currentDate)!
-            let entry = SimpleEntry(date: entryDate, configuration: configuration)
-            entries.append(entry)
-        }
-
-        return Timeline(entries: entries, policy: .atEnd)
+    func getSnapshot(in context: Context, completion: @escaping (PrayerEntry) -> ()) {
+        let entry = PrayerEntry(date: Date(), name: "الفجر", time: "04:30 ص", targetDate: Date().addingTimeInterval(3600), progress: 0.5)
+        completion(entry)
     }
 
-//    func relevances() async -> WidgetRelevances<ConfigurationAppIntent> {
-//        // Generate a list containing the contexts this widget is relevant in.
-//    }
+    func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> ()) {
+        let sharedDefaults = UserDefaults(suiteName: "group.com.example.mohtadon")
+        
+        let name = sharedDefaults?.string(forKey: "next_prayer_name") ?? "غير محدد"
+        let time = sharedDefaults?.string(forKey: "next_prayer_time") ?? "--:--"
+        let targetString = sharedDefaults?.string(forKey: "next_prayer_target_time") ?? "0"
+        let targetMillis = Double(targetString) ?? 0.0
+        let progressString = sharedDefaults?.string(forKey: "next_prayer_progress") ?? "0.0"
+        let progress = Double(progressString) ?? 0.0
+
+        let targetDate = targetMillis > 0 ? Date(timeIntervalSince1970: targetMillis / 1000.0) : Date()
+
+        let entry = PrayerEntry(
+            date: Date(),
+            name: name,
+            time: time,
+            targetDate: targetDate,
+            progress: progress
+        )
+
+        let timeline = Timeline(entries: [entry], policy: .atEnd)
+        completion(timeline)
+    }
 }
 
-struct SimpleEntry: TimelineEntry {
+struct PrayerEntry: TimelineEntry {
     let date: Date
-    let configuration: ConfigurationAppIntent
+    let name: String
+    let time: String
+    let targetDate: Date
+    let progress: Double
 }
 
 struct PrayerWidgetEntryView : View {
     var entry: Provider.Entry
 
     var body: some View {
-        VStack {
-            Text("Time:")
-            Text(entry.date, style: .time)
-
-            Text("Favorite Emoji:")
-            Text(entry.configuration.favoriteEmoji)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .center) {
+                // Name on the Right (RTL: First element)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("الصلاة القادمة")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundColor(Color.white.opacity(0.9))
+                    Text(entry.name)
+                        .font(.system(size: 28, weight: .bold))
+                        .foregroundColor(.white)
+                }
+                
+                Spacer()
+                
+                // Time on the Left
+                HStack(spacing: 6) {
+                    Image(systemName: "clock")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundColor(.white)
+                    Text(entry.time)
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundColor(.white)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(
+                    RoundedRectangle(cornerRadius: 16)
+                        .fill(Color.white.opacity(0.2))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 16)
+                                .stroke(Color.white.opacity(0.3), lineWidth: 1)
+                        )
+                )
+            }
+            
+            Spacer()
+            
+            HStack(alignment: .bottom) {
+                Text("متبقي على الأذان")
+                    .font(.system(size: 14))
+                    .foregroundColor(Color.white.opacity(0.9))
+                
+                Spacer()
+                
+                Text(entry.targetDate, style: .timer)
+                    .font(.system(size: 20, weight: .bold))
+                    .foregroundColor(.white)
+                    .multilineTextAlignment(.trailing)
+            }
+            
+            ProgressView(value: entry.progress, total: 1.0)
+                .progressViewStyle(LinearProgressViewStyle(tint: .white))
+                .background(Color.white.opacity(0.2))
+                .cornerRadius(4)
+                .padding(.top, 4)
         }
+        .environment(\.layoutDirection, .rightToLeft)
     }
 }
 
@@ -59,30 +112,37 @@ struct PrayerWidget: Widget {
     let kind: String = "PrayerWidget"
 
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: kind, intent: ConfigurationAppIntent.self, provider: Provider()) { entry in
-            PrayerWidgetEntryView(entry: entry)
-                .containerBackground(.fill.tertiary, for: .widget)
+        StaticConfiguration(kind: kind, provider: Provider()) { entry in
+            if #available(iOS 17.0, *) {
+                PrayerWidgetEntryView(entry: entry)
+                    .containerBackground(
+                        LinearGradient(
+                            gradient: Gradient(colors: [
+                                Color(red: 23/255, green: 138/255, blue: 159/255).opacity(0.8),
+                                Color(red: 23/255, green: 138/255, blue: 159/255).opacity(0.95)
+                            ]),
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        for: .widget
+                    )
+            } else {
+                PrayerWidgetEntryView(entry: entry)
+                    .padding()
+                    .background(
+                        LinearGradient(
+                            gradient: Gradient(colors: [
+                                Color(red: 23/255, green: 138/255, blue: 159/255).opacity(0.8),
+                                Color(red: 23/255, green: 138/255, blue: 159/255).opacity(0.95)
+                            ]),
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+            }
         }
+        .configurationDisplayName("وقت الصلاة")
+        .description("عرض وقت الصلاة القادمة والمتبقي لها.")
+        .supportedFamilies([.systemMedium])
     }
-}
-
-extension ConfigurationAppIntent {
-    fileprivate static var smiley: ConfigurationAppIntent {
-        let intent = ConfigurationAppIntent()
-        intent.favoriteEmoji = "😀"
-        return intent
-    }
-    
-    fileprivate static var starEyes: ConfigurationAppIntent {
-        let intent = ConfigurationAppIntent()
-        intent.favoriteEmoji = "🤩"
-        return intent
-    }
-}
-
-#Preview(as: .systemSmall) {
-    PrayerWidget()
-} timeline: {
-    SimpleEntry(date: .now, configuration: .smiley)
-    SimpleEntry(date: .now, configuration: .starEyes)
 }

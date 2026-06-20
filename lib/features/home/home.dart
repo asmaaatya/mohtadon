@@ -1,6 +1,6 @@
 // GENERATED FILE - DO NOT EDIT
 export 'package:essam_shared/essam_shared.dart';
-
+export 'package:mohtadon/core/core.dart';
 // import 'package:mohtadon/lib/features/home/home.dart';
 
 export 'data/data_sources/home_remote_data_source.dart';
