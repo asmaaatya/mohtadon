@@ -4,7 +4,7 @@ import 'package:animate_do/animate_do.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../home/home.dart';
+import '../../../home/home.dart';         
 import '../../splash.dart';
 
 class SplashScreen extends BaseView<SplashCubit, SplashState> {
@@ -21,7 +21,7 @@ class SplashScreen extends BaseView<SplashCubit, SplashState> {
       decoration: BoxDecoration(
         image: DecorationImage(
           image: AssetImage(
-            context.isDarkMode
+                  context.isDarkMode
                 ? 'assets/png/islamic_bg.png'
                 : 'assets/png/islamic_bg_light.png',
           ),
