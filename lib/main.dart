@@ -28,7 +28,7 @@ class MyApp extends StatelessWidget {
       child: BlocBuilder<AppThemeCubit, AppThemeState>(
         builder: (context, state) {
           return MaterialApp(
-            title: 'Movie Explorer',
+            title: 'Mohtadon',
             debugShowCheckedModeBanner: false,
             theme: state.themeData,
             themeMode: context.isDarkMode ? ThemeMode.dark : ThemeMode.light,
