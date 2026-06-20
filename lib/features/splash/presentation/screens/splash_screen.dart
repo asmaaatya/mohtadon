@@ -21,7 +21,7 @@ class SplashScreen extends BaseView<SplashCubit, SplashState> {
       decoration: BoxDecoration(
         image: DecorationImage(
           image: AssetImage(
-                  context.isDarkMode
+                       context.isDarkMode
                 ? 'assets/png/islamic_bg.png'
                 : 'assets/png/islamic_bg_light.png',
           ),
