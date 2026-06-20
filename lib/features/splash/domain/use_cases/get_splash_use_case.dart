@@ -5,9 +5,8 @@ import '../../splash.dart';
 
 class GetSplashUseCase
     extends BaseUseCase<GetSplashResponse, GetSplashRequest> {
-  final BaseSplashRepository repository;
-
   GetSplashUseCase(this.repository);
+  final BaseSplashRepository repository;
 
   @override
   Future<Result<GetSplashResponse>> call(GetSplashRequest params) async {
@@ -16,9 +15,8 @@ class GetSplashUseCase
 }
 
 class GetSplashRequest extends Equatable {
-  final int id;
-
   const GetSplashRequest({required this.id});
+  final int id;
 
   Map<String, dynamic> toJson() => {'id': id};
 
@@ -27,15 +25,14 @@ class GetSplashRequest extends Equatable {
 }
 
 class GetSplashResponse extends Equatable {
-  final int id;
-
-  const GetSplashResponse({required this.id});
-
-  Map<String, dynamic> toJson() => {'id': id};
-
   factory GetSplashResponse.fromJson(Map<String, dynamic> json) {
     return GetSplashResponse(id: json['id']);
   }
+
+  const GetSplashResponse({required this.id});
+  final int id;
+
+  Map<String, dynamic> toJson() => {'id': id};
 
   @override
   List<Object?> get props => [id];

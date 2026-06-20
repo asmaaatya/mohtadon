@@ -11,5 +11,5 @@ class HomeScreen extends BaseView<HomeCubit, HomeState> {
       AppBar(title: const Text('Home Screen'));
   @override
   Widget body(BuildContext context, HomeState state) =>
-      Scaffold(body: Center(child: const Text('Welcome to Home feature!')));
+      const Scaffold(body: Center(child: Text('Welcome to Home feature!')));
 }

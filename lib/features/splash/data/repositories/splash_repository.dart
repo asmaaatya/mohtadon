@@ -3,9 +3,9 @@
 import '../../splash.dart';
 
 class SplashRepository extends BaseSplashRepository {
-  final BaseSplashRemoteDataSource baseSplashRemoteDataSource;
 
   SplashRepository(this.baseSplashRemoteDataSource);
+  final BaseSplashRemoteDataSource baseSplashRemoteDataSource;
 
   @override
   Future<Result<GetSplashResponse>> getSplash(params) async {

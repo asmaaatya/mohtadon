@@ -14,7 +14,7 @@ class SplashDI {
   void call() {
     di
       ..registerLazySingleton<BaseSplashRemoteDataSource>(
-        () => SplashRemoteDataSource(),
+        SplashRemoteDataSource.new,
       )
       ..registerLazySingleton<BaseSplashRepository>(
         () => SplashRepository(di()),

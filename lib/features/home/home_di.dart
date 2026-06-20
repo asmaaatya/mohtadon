@@ -14,7 +14,7 @@ class HomeDI {
   void call() {
     di
       ..registerLazySingleton<BaseHomeRemoteDataSource>(
-        () => HomeRemoteDataSource(),
+        HomeRemoteDataSource.new,
       )
       ..registerLazySingleton<BaseHomeRepository>(() => HomeRepository(di()))
       ..registerLazySingleton(() => GetHomeUseCase(di()))

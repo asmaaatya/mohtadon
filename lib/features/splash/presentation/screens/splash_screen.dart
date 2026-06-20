@@ -1,10 +1,11 @@
 // GENERATED FILE - DO NOT EDIT
 
-import 'package:flutter/material.dart';
 import 'package:animate_do/animate_do.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../../splash.dart';
+
 import '../../../home/home.dart';
+import '../../splash.dart';
 
 class SplashScreen extends BaseView<SplashCubit, SplashState> {
   SplashScreen({super.key});
@@ -43,8 +44,8 @@ class SplashScreen extends BaseView<SplashCubit, SplashState> {
 }
 
 class _SplashTimer extends StatefulWidget {
-  final Widget child;
   const _SplashTimer({required this.child});
+  final Widget child;
 
   @override
   State<_SplashTimer> createState() => _SplashTimerState();

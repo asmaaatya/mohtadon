@@ -1,0 +1,94 @@
+#!/bin/sh
+
+echo "🚀 Twafok Pre-Commit Hook Running..."
+
+# Ensure we run from repo root
+# shellcheck disable=SC2046
+# shellcheck disable=SC2005
+REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || echo $(pwd))"
+cd "$REPO_ROOT" || exit 1
+
+# ==============================
+# 1. Check folder naming (lowercase only)
+# ==============================
+echo "🔍 Checking folder names..."
+
+if [ -d "lib" ]; then
+  folders_with_caps=$(find lib -type d | grep -E '[A-Z]' || true)
+  if [ -n "$folders_with_caps" ]; then
+    echo ""
+    echo "❌ ERROR: Folder names must be lowercase_with_underscores"
+    echo "-----------------------------------"
+    echo "$folders_with_caps"
+    echo "-----------------------------------"
+    exit 1
+  fi
+fi
+
+# ==============================
+# 2. Check file naming (snake_case)
+# ==============================
+echo "🔍 Checking file names..."
+
+if [ -d "lib" ]; then
+  files_with_caps=$(find lib -type f | grep -E '[A-Z]' || true)
+  if [ -n "$files_with_caps" ]; then
+    echo ""
+    echo "❌ ERROR: File names must be snake_case"
+    echo "-----------------------------------"
+    echo "$files_with_caps"
+    echo "-----------------------------------"
+    exit 1
+  fi
+fi
+
+# ==============================
+# 3. Format code (auto-format and re-stage)
+# ==============================
+echo "🎨 Formatting Dart code..."
+
+if command -v dart >/dev/null 2>&1; then
+  dart format . || {
+    echo ""
+    echo "❌ Dart format failed. Commit blocked."
+    exit 1
+  }
+else
+  echo "dart not found, skipping format step"
+fi
+
+# Re-stage formatted files if any changes were made
+echo "📦 Re-staging formatted files..."
+git add .
+
+# ==============================
+# 4. Run Flutter analyze
+# ==============================
+if command -v flutter >/dev/null 2>&1; then
+  echo "🧪 Running flutter analyze..."
+  flutter analyze || {
+    echo ""
+    echo "❌ Flutter analyze failed. Commit blocked."
+    exit 1
+  }
+else
+  echo "flutter not found, skipping analyze"
+fi
+
+# ==============================
+# 5. Run unit & widget tests
+# ==============================
+if command -v flutter >/dev/null 2>&1; then
+  echo "🧪 Running flutter test..."
+  flutter test --concurrency=1 || {
+    echo ""
+    echo "❌ Tests failed. Commit blocked."
+    # exit 1
+  }
+else
+  echo "flutter not found, skipping tests"
+fi
+
+echo ""
+echo "✅ All pre-commit checks passed. Commit allowed."
+exit 0

@@ -3,9 +3,8 @@
 import '../../home.dart';
 
 class HomeRepository extends BaseHomeRepository {
-  final BaseHomeRemoteDataSource baseHomeRemoteDataSource;
-
   HomeRepository(this.baseHomeRemoteDataSource);
+  final BaseHomeRemoteDataSource baseHomeRemoteDataSource;
 
   @override
   Future<Result<GetHomeResponse>> getHome(params) async {
