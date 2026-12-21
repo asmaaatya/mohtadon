@@ -1,0 +1,286 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:mohtadon/features/quran/presentation/controllers/quran_cubit.dart';
+import 'package:mohtadon/features/quran/presentation/screens/quran_mushaf_screen.dart';
+import 'package:mohtadon/features/quran/presentation/screens/quran_search_screen.dart';
+
+class QuranTabsScreen extends StatefulWidget {
+  const QuranTabsScreen({super.key});
+
+  @override
+  State<QuranTabsScreen> createState() => _QuranTabsScreenState();
+}
+
+class _QuranTabsScreenState extends State<QuranTabsScreen> {
+  final TextEditingController _searchController = TextEditingController();
+  bool _showSearch = false;
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = Theme.of(context).primaryColor;
+    return BlocProvider(
+      create: (_) => QuranCubit()..init(),
+      child: Builder(
+        builder: (context) {
+          return DefaultTabController(
+            length: 2,
+            child: Directionality(
+              textDirection: TextDirection.rtl,
+              child: Scaffold(
+                appBar: AppBar(
+                  title: _showSearch
+                      ? TextField(
+                          controller: _searchController,
+                          autofocus: true,
+                          style: const TextStyle(color: Colors.white),
+                          cursorColor: Colors.white,
+                          decoration: const InputDecoration(
+                            hintText: 'ابحث عن سورة...',
+                            hintStyle: TextStyle(color: Colors.white70),
+                            border: InputBorder.none,
+                          ),
+                          onChanged: context.read<QuranCubit>().searchChapters,
+                        )
+                      : const Text('المصحف الشريف'),
+                  actions: [
+                    IconButton(
+                      tooltip: 'تصفية السور',
+                      icon: Icon(_showSearch ? Icons.close : Icons.filter_list),
+                      onPressed: () {
+                        setState(() {
+                          _showSearch = !_showSearch;
+                          if (!_showSearch) {
+                            _searchController.clear();
+                            context.read<QuranCubit>().searchChapters('');
+                          }
+                        });
+                      },
+                    ),
+                    IconButton(
+                      tooltip: 'بحث بالآية',
+                      icon: const Icon(Icons.search_rounded),
+                      onPressed: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const QuranSearchScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                  bottom: const TabBar(
+                    tabs: [
+                      Tab(text: 'قائمة السور'),
+                      Tab(text: 'الصفحات المحفوظة'),
+                    ],
+                  ),
+                ),
+                body: BlocBuilder<QuranCubit, QuranState>(
+                  builder: (context, state) {
+                    if (state.isLoading) {
+                      return const Center(child: CircularProgressIndicator());
+                    }
+                    if (state.errorMessage != null) {
+                      return Center(child: Text(state.errorMessage!));
+                    }
+
+                    return TabBarView(
+                      children: [
+                        // Tab 1: 114 Surahs
+                        ListView.separated(
+                          padding: EdgeInsets.all(16.w),
+                          itemCount: state.filteredChapters.length,
+                          separatorBuilder: (_, _) => SizedBox(height: 10.h),
+                          itemBuilder: (context, index) {
+                            final chapter = state.filteredChapters[index];
+                            return Card(
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14.r),
+                                side: BorderSide(
+                                  color: primary.withOpacity(0.14),
+                                ),
+                              ),
+                              child: ListTile(
+                                contentPadding: EdgeInsets.symmetric(
+                                  horizontal: 14.w,
+                                  vertical: 6.h,
+                                ),
+                                leading: Container(
+                                  width: 42.w,
+                                  height: 42.w,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: primary.withOpacity(0.12),
+                                    borderRadius: BorderRadius.circular(12.r),
+                                  ),
+                                  child: Text(
+                                    '${chapter.id}',
+                                    style: TextStyle(
+                                      color: primary,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 14.sp,
+                                    ),
+                                  ),
+                                ),
+                                title: Text(
+                                  'سورة ${chapter.nameArabic}',
+                                  style: TextStyle(
+                                    fontSize: 16.sp,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  '${chapter.revelationPlace} • ${chapter.versesCount} آية',
+                                  style: TextStyle(
+                                    fontSize: 12.sp,
+                                    color: Colors.grey.shade600,
+                                  ),
+                                ),
+                                trailing: Container(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: 10.w,
+                                    vertical: 4.h,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: primary.withOpacity(0.08),
+                                    borderRadius: BorderRadius.circular(10.r),
+                                  ),
+                                  child: Text(
+                                    'ص ${chapter.startPage}',
+                                    style: TextStyle(
+                                      color: primary,
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 12.sp,
+                                    ),
+                                  ),
+                                ),
+                                onTap: () async {
+                                  await Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                      builder: (_) => QuranMushafScreen(
+                                        initialPage: chapter.startPage,
+                                      ),
+                                    ),
+                                  );
+                                  if (!context.mounted) return;
+                                  await context
+                                      .read<QuranCubit>()
+                                      .refreshLocalData();
+                                },
+                              ),
+                            );
+                          },
+                        ),
+
+                        // Tab 2: Saved Pages
+                        state.savedPages.isEmpty
+                            ? Center(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.bookmark_border_rounded,
+                                      size: 56.sp,
+                                      color: Colors.grey.shade400,
+                                    ),
+                                    SizedBox(height: 12.h),
+                                    Text(
+                                      'لا توجد صفحات محفوظة بعد',
+                                      style: TextStyle(
+                                        fontSize: 15.sp,
+                                        color: Colors.grey.shade600,
+                                      ),
+                                    ),
+                                    SizedBox(height: 6.h),
+                                    Text(
+                                      'اضغط على علامة الحفظ أثناء قراءة المصحف لإضافتها هنا',
+                                      style: TextStyle(
+                                        fontSize: 12.sp,
+                                        color: Colors.grey.shade500,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              )
+                            : ListView.separated(
+                                padding: EdgeInsets.all(16.w),
+                                itemCount: state.savedPages.length,
+                                separatorBuilder: (_, _) =>
+                                    SizedBox(height: 10.h),
+                                itemBuilder: (context, index) {
+                                  final saved = state.savedPages[index];
+                                  return Card(
+                                    elevation: 0,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(14.r),
+                                      side: BorderSide(
+                                        color: primary.withOpacity(0.14),
+                                      ),
+                                    ),
+                                    child: ListTile(
+                                      leading: CircleAvatar(
+                                        backgroundColor: primary.withOpacity(
+                                          0.12,
+                                        ),
+                                        foregroundColor: primary,
+                                        child: const Icon(
+                                          Icons.bookmark_rounded,
+                                        ),
+                                      ),
+                                      title: Text(
+                                        'سورة ${saved.soraName}',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 15.sp,
+                                        ),
+                                      ),
+                                      subtitle: Text(
+                                        'صفحة ${saved.pageNumber} • الجزء ${saved.jozz}',
+                                        style: TextStyle(fontSize: 12.sp),
+                                      ),
+                                      trailing: IconButton(
+                                        icon: const Icon(
+                                          Icons.delete_outline_rounded,
+                                          color: Colors.redAccent,
+                                        ),
+                                        onPressed: () => context
+                                            .read<QuranCubit>()
+                                            .removeSavedPage(saved.pageNumber),
+                                      ),
+                                      onTap: () async {
+                                        await Navigator.of(context).push(
+                                          MaterialPageRoute<void>(
+                                            builder: (_) => QuranMushafScreen(
+                                              initialPage: saved.pageNumber,
+                                            ),
+                                          ),
+                                        );
+                                        if (!context.mounted) return;
+                                        await context
+                                            .read<QuranCubit>()
+                                            .refreshLocalData();
+                                      },
+                                    ),
+                                  );
+                                },
+                              ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
