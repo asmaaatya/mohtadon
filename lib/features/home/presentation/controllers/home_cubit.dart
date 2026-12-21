@@ -71,22 +71,19 @@ class HomeCubit extends BaseCubit<HomeState> {
     DateTime now,
     GetDayPrayerTimesResponse prayerTimes,
   ) {
-    DateTime parseTime(String timeStr) {
-      final parts = timeStr.split(':');
-      return DateTime(
-        now.year,
-        now.month,
-        now.day,
-        int.parse(parts[0]),
-        int.parse(parts[1]),
-      );
-    }
+    final fajr = AppConstants.parsePrayerTime(prayerTimes.fajr, now);
+    final dhuhr = AppConstants.parsePrayerTime(prayerTimes.dhuhr, now);
+    final asr = AppConstants.parsePrayerTime(prayerTimes.asr, now);
+    final maghrib = AppConstants.parsePrayerTime(prayerTimes.maghrib, now);
+    final isha = AppConstants.parsePrayerTime(prayerTimes.isha, now);
 
-    final fajr = parseTime(prayerTimes.fajr);
-    final dhuhr = parseTime(prayerTimes.dhuhr);
-    final asr = parseTime(prayerTimes.asr);
-    final maghrib = parseTime(prayerTimes.maghrib);
-    final isha = parseTime(prayerTimes.isha);
+    if (fajr == null ||
+        dhuhr == null ||
+        asr == null ||
+        maghrib == null ||
+        isha == null) {
+      return;
+    }
 
     AppLogger.debug('TRACE: Parsed times - Fajr: \$fajr, Isha: \$isha');
     AppLogger.debug('TRACE: Current time - now: \$now');
@@ -158,12 +155,14 @@ class HomeCubit extends BaseCubit<HomeState> {
       ),
     );
 
-    HomeWidgetService.updateNextPrayer(
-      name: nextName,
-      time: DateFormat('hh:mm a').format(nextTime),
-      remainingTime: remainingStr,
-      progress: percentage,
-      targetTimeMillis: nextTime.millisecondsSinceEpoch,
+    unawaited(
+      HomeWidgetService.updateNextPrayer(
+        name: nextName,
+        time: DateFormat('hh:mm a').format(nextTime),
+        remainingTime: remainingStr,
+        progress: percentage,
+        targetTimeMillis: nextTime.millisecondsSinceEpoch,
+      ),
     );
   }
 
@@ -172,10 +171,10 @@ class HomeCubit extends BaseCubit<HomeState> {
     try {
       final todayStr = DateFormat('dd-MM-yyyy').format(DateTime.now());
 
-      // Get current location, fallback to Mecca coordinates
-      final position = await LocationService.getCurrentLocation();
-      final lat = position?.latitude ?? 21.4225;
-      final lng = position?.longitude ?? 39.8262;
+      // Get current location, fallback to cached or Mecca coordinates
+      final coords = await LocationService.getCoordinatesOrDefault();
+      final lat = coords.latitude;
+      final lng = coords.longitude;
 
       final result = await getDayPrayerTimesUseCase(
         GetDayPrayerTimesRequest(date: todayStr, latitude: lat, longitude: lng),
@@ -194,12 +193,13 @@ class HomeCubit extends BaseCubit<HomeState> {
         },
         (data) {
           AppLogger.debug(
-            'TRACE: getDayPrayerTimesHome SUCCESS. Fajr: \${data.fajr}, Isha: \${data.isha}',
+            'TRACE: getDayPrayerTimesHome SUCCESS. Fajr: ${data.fajr}, Isha: ${data.isha}',
           );
           emit(
             state.copyWith(pageState: PageState.success, dayPrayerTimes: data),
           );
           _updateTimeAndPrayer();
+          unawaited(AzanNotificationService.scheduleDailyPrayers(data));
         },
       );
     } catch (e) {

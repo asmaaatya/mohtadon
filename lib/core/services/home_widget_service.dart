@@ -22,9 +22,18 @@ class HomeWidgetService {
       // Save data to shared preferences / app group
       await HomeWidget.saveWidgetData<String>('next_prayer_name', name);
       await HomeWidget.saveWidgetData<String>('next_prayer_time', time);
-      await HomeWidget.saveWidgetData<String>('next_prayer_remaining_time', remainingTime);
-      await HomeWidget.saveWidgetData<String>('next_prayer_progress', progress.toString());
-      await HomeWidget.saveWidgetData<String>('next_prayer_target_time', targetTimeMillis.toString());
+      await HomeWidget.saveWidgetData<String>(
+        'next_prayer_remaining_time',
+        remainingTime,
+      );
+      await HomeWidget.saveWidgetData<String>(
+        'next_prayer_progress',
+        progress.toString(),
+      );
+      await HomeWidget.saveWidgetData<String>(
+        'next_prayer_target_time',
+        targetTimeMillis.toString(),
+      );
 
       // Trigger widget update
       await HomeWidget.updateWidget(

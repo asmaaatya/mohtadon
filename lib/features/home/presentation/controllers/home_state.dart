@@ -55,12 +55,12 @@ class HomeState extends BaseState {
       nextSalahTime: nextSalahTime ?? this.nextSalahTime,
       currentTimeAndNextSalahTimeDifference:
           currentTimeAndNextSalahTimeDifference ??
-              this.currentTimeAndNextSalahTimeDifference,
+          this.currentTimeAndNextSalahTimeDifference,
       doYouPrayTheLastSalah:
           doYouPrayTheLastSalah ?? this.doYouPrayTheLastSalah,
       thePercentageBetweenCurrentTimeAndNextSalahTime:
           thePercentageBetweenCurrentTimeAndNextSalahTime ??
-              this.thePercentageBetweenCurrentTimeAndNextSalahTime,
+          this.thePercentageBetweenCurrentTimeAndNextSalahTime,
       currentDate: currentDate ?? this.currentDate,
       randomAya: randomAya ?? this.randomAya,
       randomDuaa: randomDuaa ?? this.randomDuaa,
@@ -69,16 +69,15 @@ class HomeState extends BaseState {
 
   @override
   List<Object?> get props => [
-        pageState,
-        dayPrayerTimes,
-        nextSalahName,
-        nextSalahTime,
-        currentTimeAndNextSalahTimeDifference,
-        doYouPrayTheLastSalah,
-        thePercentageBetweenCurrentTimeAndNextSalahTime,
-        currentDate,
-        randomAya,
-        randomDuaa,
-      
-      ];
+    pageState,
+    dayPrayerTimes,
+    nextSalahName,
+    nextSalahTime,
+    currentTimeAndNextSalahTimeDifference,
+    doYouPrayTheLastSalah,
+    thePercentageBetweenCurrentTimeAndNextSalahTime,
+    currentDate,
+    randomAya,
+    randomDuaa,
+  ];
 }

@@ -47,8 +47,10 @@ class GetDayPrayerTimesResponse extends Equatable {
 
   factory GetDayPrayerTimesResponse.fromJson(Map<String, dynamic> json) {
     Map<String, dynamic> timings = {};
-    final rawTimings = (json['data'] is Map ? json['data']['timings'] : null) ?? json['timings'];
-    
+    final rawTimings =
+        (json['data'] is Map ? json['data']['timings'] : null) ??
+        json['timings'];
+
     if (rawTimings is Map) {
       timings = Map<String, dynamic>.from(rawTimings);
     }

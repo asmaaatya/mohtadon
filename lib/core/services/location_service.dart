@@ -1,48 +1,78 @@
 import 'package:geolocator/geolocator.dart';
+import 'package:mohtadon/core/constants/app_constants.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class Coordinates {
+  const Coordinates({required this.latitude, required this.longitude});
+
+  final double latitude;
+  final double longitude;
+}
 
 class LocationService {
-  /// Returns the current location or null if permission is denied.
+  /// Returns the current location (and caches it) or null if unavailable.
   static Future<Position?> getCurrentLocation() async {
-    bool serviceEnabled;
-    LocationPermission permission;
-
-    // Test if location services are enabled.
-    serviceEnabled = await Geolocator.isLocationServiceEnabled();
+    final serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!serviceEnabled) {
-      // Location services are not enabled don't continue
-      // accessing the position and request users of the 
-      // App to enable the location services.
       return null;
     }
 
-    permission = await Geolocator.checkPermission();
+    var permission = await Geolocator.checkPermission();
     if (permission == LocationPermission.denied) {
       permission = await Geolocator.requestPermission();
       if (permission == LocationPermission.denied) {
-        // Permissions are denied, next time you could try
-        // requesting permissions again (this is also where
-        // Android's shouldShowRequestPermissionRationale 
-        // returned true. According to Android guidelines
-        // your App should show an explanatory UI now.
         return null;
       }
     }
-    
-    if (permission == LocationPermission.deniedForever) {
-      // Permissions are denied forever, handle appropriately. 
-      return null;
-    } 
 
-    // When we reach here, permissions are granted and we can
-    // continue accessing the position of the device.
-    try {
-      return await Geolocator.getCurrentPosition(
-        desiredAccuracy: LocationAccuracy.medium,
-        timeLimit: const Duration(seconds: 5),
-      );
-    } catch (e) {
-      // If it times out or fails, try getting the last known location
-      return await Geolocator.getLastKnownPosition();
+    if (permission == LocationPermission.deniedForever) {
+      return null;
     }
+
+    Position? position;
+    try {
+      position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.medium,
+          timeLimit: Duration(seconds: 6),
+        ),
+      );
+    } catch (_) {
+      position = await Geolocator.getLastKnownPosition();
+    }
+
+    if (position != null) {
+      await saveCoordinates(position.latitude, position.longitude);
+    }
+    return position;
+  }
+
+  static Future<void> saveCoordinates(double latitude, double longitude) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setDouble(AppConstants.prefLatitude, latitude);
+    await prefs.setDouble(AppConstants.prefLongitude, longitude);
+  }
+
+  /// Gets live coordinates, falling back to cached coordinates or Mecca.
+  static Future<Coordinates> getCoordinatesOrDefault() async {
+    final position = await getCurrentLocation();
+    if (position != null) {
+      return Coordinates(
+        latitude: position.latitude,
+        longitude: position.longitude,
+      );
+    }
+    return getSavedCoordinates();
+  }
+
+  static Future<Coordinates> getSavedCoordinates() async {
+    final prefs = await SharedPreferences.getInstance();
+    final lat =
+        prefs.getDouble(AppConstants.prefLatitude) ??
+        AppConstants.defaultLatitude;
+    final lng =
+        prefs.getDouble(AppConstants.prefLongitude) ??
+        AppConstants.defaultLongitude;
+    return Coordinates(latitude: lat, longitude: lng);
   }
 }

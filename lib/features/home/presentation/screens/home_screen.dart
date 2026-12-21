@@ -1,14 +1,21 @@
-// GENERATED FILE - DO NOT EDIT
-
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:mohtadon/features/azkar/azkar.dart';
+import 'package:mohtadon/features/duaa/duaa.dart';
+import 'package:mohtadon/features/hadith/hadith.dart';
+import 'package:mohtadon/features/more/more.dart';
+import 'package:mohtadon/features/prayer_tracker/prayer_tracker.dart';
+import 'package:mohtadon/features/qibla/qibla.dart';
+import 'package:mohtadon/features/tafseer/tafseer.dart';
 
 import '../../home.dart';
 
 class HomeScreen extends BaseView<HomeCubit, HomeState> {
-  HomeScreen({super.key});
+  HomeScreen({super.key, this.onSwitchTab});
+
+  final ValueChanged<int>? onSwitchTab;
 
   @override
   PreferredSizeWidget? appBar(BuildContext context) => null;
@@ -159,7 +166,7 @@ class HomeScreen extends BaseView<HomeCubit, HomeState> {
       width: double.infinity,
       padding: EdgeInsets.all(20.w),
       decoration: BoxDecoration(
-        color: Theme.of(context).scaffoldBackgroundColor,
+        color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(16.r),
         boxShadow: [
           BoxShadow(
@@ -206,12 +213,56 @@ class HomeScreen extends BaseView<HomeCubit, HomeState> {
 
   Widget _buildNavigationGrid(BuildContext context) {
     final items = [
-      {'title': 'الأذكار', 'icon': Icons.book_outlined},
-      {'title': 'الأدعية', 'icon': Icons.pan_tool_outlined},
-      {'title': 'الحديث', 'icon': Icons.menu_book_rounded},
-      {'title': 'التفسير', 'icon': Icons.chrome_reader_mode_outlined},
-      {'title': 'القبلة', 'icon': Icons.explore_outlined},
-      {'title': 'المزيد', 'icon': Icons.grid_view_rounded},
+      (
+        title: 'الأذكار',
+        icon: Icons.book_outlined,
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const AzkarListScreen()),
+        ),
+      ),
+      (
+        title: 'الأدعية',
+        icon: Icons.pan_tool_outlined,
+        onTap: () => Navigator.of(
+          context,
+        ).push(MaterialPageRoute<void>(builder: (_) => const DuaaListScreen())),
+      ),
+      (
+        title: 'الحديث',
+        icon: Icons.menu_book_rounded,
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const HadithBooksScreen()),
+        ),
+      ),
+      (
+        title: 'التفسير',
+        icon: Icons.chrome_reader_mode_outlined,
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => const TafseerSurahListScreen(),
+          ),
+        ),
+      ),
+      (
+        title: 'القبلة',
+        icon: Icons.explore_outlined,
+        onTap: () => Navigator.of(
+          context,
+        ).push(MaterialPageRoute<void>(builder: (_) => const QiblaScreen())),
+      ),
+      (
+        title: 'المزيد',
+        icon: Icons.grid_view_rounded,
+        onTap: () {
+          if (onSwitchTab != null) {
+            onSwitchTab!(4);
+          } else {
+            Navigator.of(
+              context,
+            ).push(MaterialPageRoute<void>(builder: (_) => const MoreScreen()));
+          }
+        },
+      ),
     ];
 
     return SizedBox(
@@ -224,12 +275,12 @@ class HomeScreen extends BaseView<HomeCubit, HomeState> {
         itemBuilder: (context, index) {
           final item = items[index];
           return InkWell(
-            onTap: () {},
+            onTap: item.onTap,
             borderRadius: BorderRadius.circular(16.r),
             child: Container(
               width: 100.w,
               decoration: BoxDecoration(
-                color: Theme.of(context).scaffoldBackgroundColor,
+                color: Theme.of(context).cardColor,
                 borderRadius: BorderRadius.circular(16.r),
                 boxShadow: [
                   BoxShadow(
@@ -249,14 +300,14 @@ class HomeScreen extends BaseView<HomeCubit, HomeState> {
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
-                      item['icon'] as IconData,
+                      item.icon,
                       color: Theme.of(context).primaryColor,
                       size: 28.sp,
                     ),
                   ),
                   SizedBox(height: 12.h),
                   Text(
-                    item['title'] as String,
+                    item.title,
                     style: TextStyle(
                       fontSize: 14.sp,
                       fontWeight: FontWeight.w600,
@@ -287,7 +338,15 @@ class HomeScreen extends BaseView<HomeCubit, HomeState> {
       ),
       child: ElevatedButton(
         onPressed: () {
-          // Navigate to TrackerFragment
+          if (onSwitchTab != null) {
+            onSwitchTab!(0);
+          } else {
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const PrayerTrackerScreen(showBackButton: true),
+              ),
+            );
+          }
         },
         style: ElevatedButton.styleFrom(
           backgroundColor: Theme.of(context).primaryColor,

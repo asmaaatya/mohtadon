@@ -1,10 +1,8 @@
-// GENERATED FILE - DO NOT EDIT
-
 import 'package:animate_do/animate_do.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:mohtadon/features/main_shell/main_shell.dart';
 
-import '../../../home/home.dart';
 import '../../splash.dart';
 
 class SplashScreen extends BaseView<SplashCubit, SplashState> {
@@ -57,9 +55,9 @@ class _SplashTimerState extends State<_SplashTimer> {
     super.initState();
     Future.delayed(const Duration(seconds: 3), () {
       if (mounted) {
-        Navigator.of(
-          context,
-        ).pushReplacement(MaterialPageRoute(builder: (_) => HomeScreen()));
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute<void>(builder: (_) => const MainShellScreen()),
+        );
       }
     });
   }

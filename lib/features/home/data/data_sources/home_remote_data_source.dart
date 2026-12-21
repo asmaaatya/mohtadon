@@ -26,7 +26,7 @@ class HomeRemoteDataSource implements BaseHomeRemoteDataSource {
     GetDayPrayerTimesRequest params,
   ) async {
     return await DioHelper.getData(
-      endPoint: 'http://api.aladhan.com/v1/timings/${params.date}',
+      endPoint: 'https://api.aladhan.com/v1/timings/${params.date}',
       query: params.toJson(),
       fromJson: (data) {
         return GetDayPrayerTimesResponse.fromJson(data);
