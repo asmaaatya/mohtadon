@@ -4,9 +4,14 @@ import 'package:mohtadon/core/services/audio_player_service.dart';
 import 'package:mohtadon/core/services/services_locator.dart';
 
 class MiniAudioPlayer extends StatelessWidget {
-  const MiniAudioPlayer({super.key, this.onTapPlayer});
+  const MiniAudioPlayer({
+    super.key,
+    this.onTapPlayer,
+    this.extraBottomMargin = 0,
+  });
 
   final VoidCallback? onTapPlayer;
+  final double extraBottomMargin;
 
   @override
   Widget build(BuildContext context) {
@@ -23,7 +28,12 @@ class MiniAudioPlayer extends StatelessWidget {
           child: InkWell(
             onTap: track.isLiveStream ? null : onTapPlayer,
             child: Container(
-              margin: EdgeInsets.symmetric(horizontal: 12.w, vertical: 6.h),
+              margin: EdgeInsets.fromLTRB(
+                12.w,
+                6.h,
+                12.w,
+                6.h + extraBottomMargin,
+              ),
               padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 10.h),
               decoration: BoxDecoration(
                 color: primary,

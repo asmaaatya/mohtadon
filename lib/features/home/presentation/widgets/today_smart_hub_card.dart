@@ -105,8 +105,9 @@ class TodaySmartHubCard extends StatelessWidget {
                             MaterialPageRoute<void>(
                               builder: (_) => plan.isActive
                                   ? QuranMushafScreen(
-                                      initialPage: plan.currentPage,
+                                      initialPage: plan.estimatedMushafPage,
                                       isWirdMode: true,
+                                      wirdType: plan.type,
                                     )
                                   : const KhatmaScreen(),
                             ),

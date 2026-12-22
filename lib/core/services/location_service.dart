@@ -27,6 +27,11 @@ class LocationTravelCheck {
 
 class LocationService {
   static const double travelThresholdKm = 20.0;
+  static const Duration _sessionCacheTtl = Duration(minutes: 5);
+
+  static Future<Position?>? _inFlightLocation;
+  static Coordinates? _sessionCoordinates;
+  static DateTime? _sessionCoordinatesAt;
 
   /// Calculates Haversine distance in kilometers between two coordinate pairs.
   static double distanceKm(double lat1, double lon1, double lat2, double lon2) {
@@ -46,40 +51,69 @@ class LocationService {
   static double _degToRad(double deg) => deg * math.pi / 180.0;
 
   /// Returns the current location (and caches it) or null if unavailable.
-  static Future<Position?> getCurrentLocation() async {
-    final serviceEnabled = await Geolocator.isLocationServiceEnabled();
-    if (!serviceEnabled) {
-      return null;
-    }
+  /// Concurrent calls share the same in-flight future so simultaneous screen
+  /// initializations never trigger `PermissionRequestInProgressException`.
+  static Future<Position?> getCurrentLocation() {
+    final existing = _inFlightLocation;
+    if (existing != null) return existing;
 
-    var permission = await Geolocator.checkPermission();
-    if (permission == LocationPermission.denied) {
-      permission = await Geolocator.requestPermission();
-      if (permission == LocationPermission.denied) {
+    final future = _fetchCurrentLocationInternal();
+    _inFlightLocation = future;
+    future.whenComplete(() {
+      if (identical(_inFlightLocation, future)) {
+        _inFlightLocation = null;
+      }
+    });
+    return future;
+  }
+
+  static Future<Position?> _fetchCurrentLocationInternal() async {
+    try {
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
         return null;
       }
-    }
 
-    if (permission == LocationPermission.deniedForever) {
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+        if (permission == LocationPermission.denied) {
+          return null;
+        }
+      }
+
+      if (permission == LocationPermission.deniedForever) {
+        return null;
+      }
+
+      Position? position;
+      try {
+        position = await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.medium,
+            timeLimit: Duration(seconds: 6),
+          ),
+        );
+      } catch (_) {
+        try {
+          position = await Geolocator.getLastKnownPosition();
+        } catch (_) {
+          position = null;
+        }
+      }
+
+      if (position != null) {
+        await _checkTravelAndSave(position.latitude, position.longitude);
+        _sessionCoordinates = Coordinates(
+          latitude: position.latitude,
+          longitude: position.longitude,
+        );
+        _sessionCoordinatesAt = DateTime.now();
+      }
+      return position;
+    } catch (_) {
       return null;
     }
-
-    Position? position;
-    try {
-      position = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.medium,
-          timeLimit: Duration(seconds: 6),
-        ),
-      );
-    } catch (_) {
-      position = await Geolocator.getLastKnownPosition();
-    }
-
-    if (position != null) {
-      await _checkTravelAndSave(position.latitude, position.longitude);
-    }
-    return position;
   }
 
   static Future<LocationTravelCheck> _checkTravelAndSave(
@@ -121,10 +155,22 @@ class LocationService {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setDouble(AppConstants.prefLatitude, latitude);
     await prefs.setDouble(AppConstants.prefLongitude, longitude);
+    _sessionCoordinates = Coordinates(latitude: latitude, longitude: longitude);
+    _sessionCoordinatesAt = DateTime.now();
   }
 
-  /// Gets live coordinates, falling back to cached coordinates or Mecca.
-  static Future<Coordinates> getCoordinatesOrDefault() async {
+  /// Gets live coordinates (using a short-lived session cache to avoid repeated
+  /// GPS waits), falling back to saved coordinates or Mecca.
+  static Future<Coordinates> getCoordinatesOrDefault({
+    bool forceRefresh = false,
+  }) async {
+    if (!forceRefresh &&
+        _sessionCoordinates != null &&
+        _sessionCoordinatesAt != null &&
+        DateTime.now().difference(_sessionCoordinatesAt!) < _sessionCacheTtl) {
+      return _sessionCoordinates!;
+    }
+
     final autoUpdate = di.isRegistered<PrayerSettingsService>()
         ? di<PrayerSettingsService>().state.value.travelAutoUpdate
         : true;
@@ -138,11 +184,16 @@ class LocationService {
         );
       }
     }
-    return getSavedCoordinates();
+    final saved = await getSavedCoordinates();
+    _sessionCoordinates = saved;
+    _sessionCoordinatesAt = DateTime.now();
+    return saved;
   }
 
   /// Forces an explicit GPS refresh (e.g. from Prayer Settings or Qibla).
   static Future<LocationTravelCheck?> forceRefreshLocation() async {
+    _sessionCoordinates = null;
+    _sessionCoordinatesAt = null;
     final pos = await getCurrentLocation();
     if (pos == null) return null;
     await saveCoordinates(pos.latitude, pos.longitude);

@@ -216,6 +216,14 @@ class HomeCubit extends BaseCubit<HomeState> {
             state.copyWith(pageState: PageState.success, dayPrayerTimes: data),
           );
           _updateTimeAndPrayer();
+          unawaited(
+            PrayerTimingsCache.save(
+              date: DateTime.now(),
+              latitude: lat,
+              longitude: lng,
+              timings: data,
+            ),
+          );
           unawaited(AzanNotificationService.scheduleDailyPrayers(data));
         },
       );

@@ -13,6 +13,7 @@ import 'package:mohtadon/core/services/services_locator.dart';
 import 'package:mohtadon/core/theme/app_color_manager.dart';
 import 'package:mohtadon/features/kids_corner/data/kids_content_data.dart';
 import 'package:mohtadon/features/kids_corner/data/models/kids_models.dart';
+import 'package:mohtadon/features/kids_corner/presentation/widgets/kids_celebration_widget.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
@@ -491,8 +492,11 @@ class _KidsZekrPracticeScreenState extends State<KidsZekrPracticeScreen> {
                     ),
                     child: Column(
                       children: [
-                        Text('⭐🦋⭐', style: TextStyle(fontSize: 32.sp)),
-                        SizedBox(height: 6.h),
+                        KidsCelebrationLottie(
+                          style: KidsCelebrationStyle.starBurst,
+                          size: 112.w,
+                        ),
+                        SizedBox(height: 4.h),
                         Text(
                           'برافو يا $childName! صوتك جميل جداً!',
                           textAlign: TextAlign.center,

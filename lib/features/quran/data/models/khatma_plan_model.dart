@@ -1,8 +1,14 @@
 import 'package:equatable/equatable.dart';
 import 'package:mohtadon/core/constants/app_constants.dart';
 
+enum KhatmaType { tilawah, hifz, murajaah }
+
+enum KhatmaUnit { pages, ayat, rub }
+
 class KhatmaPlanModel extends Equatable {
   const KhatmaPlanModel({
+    this.type = KhatmaType.tilawah,
+    this.unit = KhatmaUnit.pages,
     this.isActive = false,
     this.dailyPagesTarget = 20,
     this.startPage = 1,
@@ -20,23 +26,44 @@ class KhatmaPlanModel extends Equatable {
   });
 
   factory KhatmaPlanModel.fromJson(Map<String, dynamic> json) {
-    final rawTodayPages = json['todayPagesRead'] as List<dynamic>? ?? const [];
+    final rawType = (json['type'] as num?)?.toInt() ?? 0;
+    final parsedType =
+        KhatmaType.values[rawType.clamp(0, KhatmaType.values.length - 1)];
+
+    final rawUnit = (json['unit'] as num?)?.toInt() ?? 0;
+    final parsedUnit =
+        KhatmaUnit.values[rawUnit.clamp(0, KhatmaUnit.values.length - 1)];
+
+    final maxTotal = maxTotalForUnit(parsedUnit);
+    final rawTodayItems =
+        (json['todayCompletedItems'] ?? json['todayPagesRead'])
+            as List<dynamic>? ??
+        const [];
+
+    final dailyTarget =
+        ((json['dailyTarget'] ?? json['dailyPagesTarget']) as num?)?.toInt() ??
+        defaultDailyTarget(parsedType, parsedUnit);
+
     return KhatmaPlanModel(
+      type: parsedType,
+      unit: parsedUnit,
       isActive: json['isActive'] == true,
-      dailyPagesTarget: ((json['dailyPagesTarget'] as num?)?.toInt() ?? 20)
-          .clamp(1, 604),
-      startPage: ((json['startPage'] as num?)?.toInt() ?? 1).clamp(
-        1,
-        AppConstants.totalQuranPages,
-      ),
-      currentPage: ((json['currentPage'] as num?)?.toInt() ?? 1).clamp(
-        1,
-        AppConstants.totalQuranPages,
-      ),
-      completedPagesCount: ((json['completedPagesCount'] as num?)?.toInt() ?? 0)
-          .clamp(0, AppConstants.totalQuranPages),
+      dailyPagesTarget: dailyTarget.clamp(1, maxTotal),
+      startPage: ((json['startPosition'] ?? json['startPage']) as num? ?? 1)
+          .toInt()
+          .clamp(1, maxTotal),
+      currentPage:
+          ((json['currentPosition'] ?? json['currentPage']) as num? ?? 1)
+              .toInt()
+              .clamp(1, maxTotal),
+      completedPagesCount:
+          ((json['completedUnitsCount'] ?? json['completedPagesCount'])
+                      as num? ??
+                  0)
+              .toInt()
+              .clamp(0, maxTotal),
       todayDateKey: (json['todayDateKey'] ?? '').toString(),
-      todayPagesRead: rawTodayPages
+      todayPagesRead: rawTodayItems
           .map((e) => (e as num?)?.toInt())
           .whereType<int>()
           .toList(),
@@ -57,13 +84,98 @@ class KhatmaPlanModel extends Equatable {
     );
   }
 
+  static const int totalPages = AppConstants.totalQuranPages; // 604
+  static const int totalAyat = 6236;
+  static const int totalRubs = 240; // 30 juz * 8 rub
+
+  static int maxTotalForUnit(KhatmaUnit unit) {
+    return switch (unit) {
+      KhatmaUnit.pages => totalPages,
+      KhatmaUnit.ayat => totalAyat,
+      KhatmaUnit.rub => totalRubs,
+    };
+  }
+
+  static int defaultDailyTarget(KhatmaType type, KhatmaUnit unit) {
+    return switch ((type, unit)) {
+      (KhatmaType.tilawah, KhatmaUnit.pages) => 20,
+      (KhatmaType.tilawah, KhatmaUnit.ayat) => 100,
+      (KhatmaType.tilawah, KhatmaUnit.rub) => 8,
+      (KhatmaType.hifz, KhatmaUnit.pages) => 1,
+      (KhatmaType.hifz, KhatmaUnit.ayat) => 5,
+      (KhatmaType.hifz, KhatmaUnit.rub) => 1,
+      (KhatmaType.murajaah, KhatmaUnit.pages) => 10,
+      (KhatmaType.murajaah, KhatmaUnit.ayat) => 80,
+      (KhatmaType.murajaah, KhatmaUnit.rub) => 4,
+    };
+  }
+
+  static String typeLabel(KhatmaType type) {
+    return switch (type) {
+      KhatmaType.tilawah => 'ختمة تلاوة',
+      KhatmaType.hifz => 'ختمة حفظ',
+      KhatmaType.murajaah => 'ختمة مراجعة',
+    };
+  }
+
+  static String typeShortLabel(KhatmaType type) {
+    return switch (type) {
+      KhatmaType.tilawah => 'تلاوة',
+      KhatmaType.hifz => 'حفظ',
+      KhatmaType.murajaah => 'مراجعة',
+    };
+  }
+
+  static String unitSingular(KhatmaUnit unit) {
+    return switch (unit) {
+      KhatmaUnit.pages => 'صفحة',
+      KhatmaUnit.ayat => 'آية',
+      KhatmaUnit.rub => 'ربع',
+    };
+  }
+
+  static String unitPlural(KhatmaUnit unit) {
+    return switch (unit) {
+      KhatmaUnit.pages => 'صفحات',
+      KhatmaUnit.ayat => 'آيات',
+      KhatmaUnit.rub => 'أرباع',
+    };
+  }
+
+  static String formatUnitCount(int count, KhatmaUnit unit) {
+    if (count == 1) return '1 ${unitSingular(unit)}';
+    if (count == 2) {
+      return switch (unit) {
+        KhatmaUnit.pages => 'صفحتان',
+        KhatmaUnit.ayat => 'آيتان',
+        KhatmaUnit.rub => 'ربعان',
+      };
+    }
+    if (count >= 3 && count <= 10) return '$count ${unitPlural(unit)}';
+    return '$count ${unitSingular(unit)}';
+  }
+
+  final KhatmaType type;
+  final KhatmaUnit unit;
   final bool isActive;
+
+  /// Daily goal in [unit] (kept field name `dailyPagesTarget` for compatibility).
   final int dailyPagesTarget;
+
+  /// Starting position in [unit] (`1 .. maxTotalUnits`).
   final int startPage;
+
+  /// Current position in [unit] (`1 .. maxTotalUnits`).
   final int currentPage;
+
+  /// Completed count in [unit] (`0 .. totalPagesToRead`).
   final int completedPagesCount;
+
   final String todayDateKey;
+
+  /// Unit indices completed today (e.g. page numbers, aya IDs, or rub numbers).
   final List<int> todayPagesRead;
+
   final int streakDays;
   final String lastCompletedWirdDate;
   final int completedKhatmasCount;
@@ -72,8 +184,15 @@ class KhatmaPlanModel extends Equatable {
   final int reminderHour;
   final int reminderMinute;
 
-  int get totalPagesToRead => (AppConstants.totalQuranPages - startPage + 1)
-      .clamp(1, AppConstants.totalQuranPages);
+  // Semantic aliases for clarity across units
+  int get maxTotalUnits => maxTotalForUnit(unit);
+  int get dailyTarget => dailyPagesTarget;
+  int get startPosition => startPage;
+  int get currentPosition => currentPage;
+  int get completedUnitsCount => completedPagesCount;
+
+  int get totalPagesToRead =>
+      (maxTotalUnits - startPage + 1).clamp(1, maxTotalUnits);
 
   int get remainingPages =>
       (totalPagesToRead - completedPagesCount).clamp(0, totalPagesToRead);
@@ -81,7 +200,7 @@ class KhatmaPlanModel extends Equatable {
   int get estimatedRemainingDays =>
       remainingPages == 0 ? 0 : (remainingPages / dailyPagesTarget).ceil();
 
-  int get pagesPerPrayer => (dailyPagesTarget / 5).ceil().clamp(1, 20);
+  int get pagesPerPrayer => (dailyPagesTarget / 5).ceil().clamp(1, 50);
 
   double get overallProgress =>
       (completedPagesCount / totalPagesToRead).clamp(0.0, 1.0);
@@ -98,20 +217,53 @@ class KhatmaPlanModel extends Equatable {
 
   bool get isKhatmaCompleted => remainingPages == 0 && isActive;
 
-  int get todayEndPage => (currentPage + todayRemainingPages - 1).clamp(
-    currentPage,
-    AppConstants.totalQuranPages,
-  );
+  int get todayEndPage =>
+      (currentPage + todayRemainingPages - 1).clamp(currentPage, maxTotalUnits);
 
-  int get currentJuz => (((currentPage - 1) / 20).floor() + 1).clamp(1, 30);
+  /// Estimated Mushaf page (1..604) corresponding to [currentPosition].
+  int get estimatedMushafPage {
+    return switch (unit) {
+      KhatmaUnit.pages => currentPage.clamp(1, totalPages),
+      KhatmaUnit.rub =>
+        (((currentPage - 1) * totalPages) / totalRubs).floor().clamp(
+              0,
+              totalPages - 1,
+            ) +
+            1,
+      KhatmaUnit.ayat =>
+        (((currentPage - 1) * totalPages) / totalAyat).floor().clamp(
+              0,
+              totalPages - 1,
+            ) +
+            1,
+    };
+  }
+
+  int get currentJuz {
+    return switch (unit) {
+      KhatmaUnit.pages => (((currentPage - 1) / 20).floor() + 1).clamp(1, 30),
+      KhatmaUnit.rub => (((currentPage - 1) / 8).floor() + 1).clamp(1, 30),
+      KhatmaUnit.ayat => (((estimatedMushafPage - 1) / 20).floor() + 1).clamp(
+        1,
+        30,
+      ),
+    };
+  }
 
   Map<String, dynamic> toJson() => {
+    'type': type.index,
+    'unit': unit.index,
     'isActive': isActive,
+    'dailyTarget': dailyPagesTarget,
     'dailyPagesTarget': dailyPagesTarget,
+    'startPosition': startPage,
     'startPage': startPage,
+    'currentPosition': currentPage,
     'currentPage': currentPage,
+    'completedUnitsCount': completedPagesCount,
     'completedPagesCount': completedPagesCount,
     'todayDateKey': todayDateKey,
+    'todayCompletedItems': todayPagesRead,
     'todayPagesRead': todayPagesRead,
     'streakDays': streakDays,
     'lastCompletedWirdDate': lastCompletedWirdDate,
@@ -123,6 +275,8 @@ class KhatmaPlanModel extends Equatable {
   };
 
   KhatmaPlanModel copyWith({
+    KhatmaType? type,
+    KhatmaUnit? unit,
     bool? isActive,
     int? dailyPagesTarget,
     int? startPage,
@@ -139,6 +293,8 @@ class KhatmaPlanModel extends Equatable {
     int? reminderMinute,
   }) {
     return KhatmaPlanModel(
+      type: type ?? this.type,
+      unit: unit ?? this.unit,
       isActive: isActive ?? this.isActive,
       dailyPagesTarget: dailyPagesTarget ?? this.dailyPagesTarget,
       startPage: startPage ?? this.startPage,
@@ -160,6 +316,8 @@ class KhatmaPlanModel extends Equatable {
 
   @override
   List<Object?> get props => [
+    type,
+    unit,
     isActive,
     dailyPagesTarget,
     startPage,

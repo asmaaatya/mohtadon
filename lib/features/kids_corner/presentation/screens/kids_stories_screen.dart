@@ -11,6 +11,7 @@ import 'package:mohtadon/core/services/services_locator.dart';
 import 'package:mohtadon/core/theme/app_color_manager.dart';
 import 'package:mohtadon/features/kids_corner/data/kids_content_data.dart';
 import 'package:mohtadon/features/kids_corner/data/models/kids_models.dart';
+import 'package:mohtadon/features/kids_corner/presentation/widgets/kids_celebration_widget.dart';
 
 class KidsStoriesScreen extends StatelessWidget {
   const KidsStoriesScreen({super.key});
@@ -260,8 +261,11 @@ class _KidsStoryReaderScreenState extends State<KidsStoryReaderScreen> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text('🌟📖🌟', style: TextStyle(fontSize: 48.sp)),
-                          SizedBox(height: 12.h),
+                          KidsCelebrationLottie(
+                            style: KidsCelebrationStyle.trophy,
+                            size: 150.w,
+                          ),
+                          SizedBox(height: 8.h),
                           Text(
                             'أحسنت يا بطل! أنهيت القصة!',
                             textAlign: TextAlign.center,

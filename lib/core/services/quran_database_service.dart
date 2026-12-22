@@ -137,6 +137,20 @@ class QuranDatabaseService {
     return rows.map(QuranAyaModel.fromMap).toList();
   }
 
+  /// Resolves the Mushaf page number for a global Ayah ID (1..6236).
+  Future<int> getPageForAyaId(int ayaId) async {
+    final db = await _openDatabase();
+    final rows = await db.query(
+      'quran',
+      columns: ['page'],
+      where: 'id = ?',
+      whereArgs: [ayaId],
+      limit: 1,
+    );
+    if (rows.isEmpty) return 1;
+    return (rows.first['page'] as num?)?.toInt() ?? 1;
+  }
+
   Future<void> close() async {
     await _db?.close();
     _db = null;

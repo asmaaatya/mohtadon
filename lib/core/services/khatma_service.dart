@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
-import 'package:mohtadon/core/constants/app_constants.dart';
 import 'package:mohtadon/core/services/azan_notification_service.dart';
 import 'package:mohtadon/features/quran/data/models/khatma_plan_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -18,8 +17,24 @@ class WirdMarkResult {
 }
 
 class KhatmaService {
-  static const String _prefKey = 'khatma_plan_v1';
+  static const String _legacyPrefKey = 'khatma_plan_v1';
+  static const String _prefPlansKey = 'khatma_plans_v2';
 
+  final ValueNotifier<Map<KhatmaType, KhatmaPlanModel>> plans = ValueNotifier({
+    KhatmaType.tilawah: const KhatmaPlanModel(type: KhatmaType.tilawah),
+    KhatmaType.hifz: const KhatmaPlanModel(
+      type: KhatmaType.hifz,
+      unit: KhatmaUnit.ayat,
+      dailyPagesTarget: 5,
+    ),
+    KhatmaType.murajaah: const KhatmaPlanModel(
+      type: KhatmaType.murajaah,
+      unit: KhatmaUnit.rub,
+      dailyPagesTarget: 4,
+    ),
+  });
+
+  /// Convenience primary plan notifier (defaults to first active plan or Tilawah).
   final ValueNotifier<KhatmaPlanModel> plan = ValueNotifier(
     const KhatmaPlanModel(),
   );
@@ -29,53 +44,89 @@ class KhatmaService {
   static String formatDateKey(DateTime date) =>
       DateFormat('yyyy-MM-dd').format(date);
 
+  KhatmaPlanModel planFor(KhatmaType type) =>
+      plans.value[type] ?? KhatmaPlanModel(type: type);
+
+  List<KhatmaPlanModel> get activePlans =>
+      KhatmaType.values.map(planFor).where((p) => p.isActive).toList();
+
   Future<void> init() async {
     if (_loaded) {
-      await _syncForToday();
+      await _syncAllForToday();
       return;
     }
     final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_prefKey);
-    if (raw != null && raw.isNotEmpty) {
+    final rawV2 = prefs.getString(_prefPlansKey);
+    final loadedMap = Map<KhatmaType, KhatmaPlanModel>.from(plans.value);
+
+    if (rawV2 != null && rawV2.isNotEmpty) {
       try {
-        final map = jsonDecode(raw) as Map<String, dynamic>;
-        plan.value = KhatmaPlanModel.fromJson(map);
+        final decoded = jsonDecode(rawV2) as Map<String, dynamic>;
+        for (final type in KhatmaType.values) {
+          final entry = decoded[type.name];
+          if (entry is Map<String, dynamic>) {
+            loadedMap[type] = KhatmaPlanModel.fromJson(
+              entry,
+            ).copyWith(type: type);
+          }
+        }
       } catch (_) {
-        plan.value = const KhatmaPlanModel();
+        // Keep defaults on corrupted cache
+      }
+    } else {
+      // Migrate legacy single Tilawah plan cleanly
+      final rawLegacy = prefs.getString(_legacyPrefKey);
+      if (rawLegacy != null && rawLegacy.isNotEmpty) {
+        try {
+          final map = jsonDecode(rawLegacy) as Map<String, dynamic>;
+          loadedMap[KhatmaType.tilawah] = KhatmaPlanModel.fromJson(
+            map,
+          ).copyWith(type: KhatmaType.tilawah);
+        } catch (_) {}
       }
     }
+
+    plans.value = loadedMap;
+    _updatePrimaryPlan();
     _loaded = true;
-    await _syncForToday();
+    await _syncAllForToday();
   }
 
-  Future<void> _syncForToday() async {
+  Future<void> _syncAllForToday() async {
     final todayKey = formatDateKey(DateTime.now());
-    final current = plan.value;
-    if (!current.isActive) return;
+    final yesterdayKey = formatDateKey(
+      DateTime.now().subtract(const Duration(days: 1)),
+    );
+    var changed = false;
+    final updatedMap = Map<KhatmaType, KhatmaPlanModel>.from(plans.value);
 
-    if (current.todayDateKey != todayKey) {
-      // Check if streak was broken (more than 1 day gap since lastCompletedWirdDate)
-      var updatedStreak = current.streakDays;
-      if (current.lastCompletedWirdDate.isNotEmpty) {
-        final yesterdayKey = formatDateKey(
-          DateTime.now().subtract(const Duration(days: 1)),
-        );
-        if (current.lastCompletedWirdDate != todayKey &&
+    for (final type in KhatmaType.values) {
+      final current = updatedMap[type]!;
+      if (!current.isActive) continue;
+      if (current.todayDateKey != todayKey) {
+        var updatedStreak = current.streakDays;
+        if (current.lastCompletedWirdDate.isNotEmpty &&
+            current.lastCompletedWirdDate != todayKey &&
             current.lastCompletedWirdDate != yesterdayKey) {
           updatedStreak = 0;
         }
+        updatedMap[type] = current.copyWith(
+          todayDateKey: todayKey,
+          todayPagesRead: const [],
+          streakDays: updatedStreak,
+        );
+        changed = true;
       }
+    }
 
-      final synced = current.copyWith(
-        todayDateKey: todayKey,
-        todayPagesRead: const [],
-        streakDays: updatedStreak,
-      );
-      await _persist(synced);
+    if (changed) {
+      await _persistMap(updatedMap);
     }
   }
 
   Future<void> startNewPlan({
+    KhatmaType type = KhatmaType.tilawah,
+    KhatmaUnit unit = KhatmaUnit.pages,
     required int dailyPagesTarget,
     int startPage = 1,
     bool reminderEnabled = false,
@@ -83,10 +134,14 @@ class KhatmaService {
     int reminderMinute = 0,
   }) async {
     final todayKey = formatDateKey(DateTime.now());
-    final safeStart = startPage.clamp(1, AppConstants.totalQuranPages);
-    final safeDaily = dailyPagesTarget.clamp(1, 604);
+    final maxTotal = KhatmaPlanModel.maxTotalForUnit(unit);
+    final safeStart = startPage.clamp(1, maxTotal);
+    final safeDaily = dailyPagesTarget.clamp(1, maxTotal);
+    final prev = planFor(type);
 
     final next = KhatmaPlanModel(
+      type: type,
+      unit: unit,
       isActive: true,
       dailyPagesTarget: safeDaily,
       startPage: safeStart,
@@ -94,88 +149,96 @@ class KhatmaService {
       completedPagesCount: 0,
       todayDateKey: todayKey,
       todayPagesRead: const [],
-      streakDays: plan.value.streakDays,
-      lastCompletedWirdDate: plan.value.lastCompletedWirdDate,
-      completedKhatmasCount: plan.value.completedKhatmasCount,
+      streakDays: prev.streakDays,
+      lastCompletedWirdDate: prev.lastCompletedWirdDate,
+      completedKhatmasCount: prev.completedKhatmasCount,
       startDateKey: todayKey,
       reminderEnabled: reminderEnabled,
       reminderHour: reminderHour,
       reminderMinute: reminderMinute,
     );
 
-    await _persist(next);
+    final updatedMap = Map<KhatmaType, KhatmaPlanModel>.from(plans.value)
+      ..[type] = next;
+    await _persistMap(updatedMap);
     await _syncReminderNotification(next);
   }
 
-  Future<void> updateDailyTarget(int dailyPagesTarget) async {
-    final current = plan.value;
-    if (!current.isActive) return;
-    final updated = current.copyWith(
-      dailyPagesTarget: dailyPagesTarget.clamp(1, 604),
-    );
-    await _persist(updated);
-  }
-
   Future<void> updateReminder({
+    KhatmaType type = KhatmaType.tilawah,
     required bool enabled,
     int? hour,
     int? minute,
   }) async {
-    final updated = plan.value.copyWith(
+    final current = planFor(type);
+    final updated = current.copyWith(
       reminderEnabled: enabled,
-      reminderHour: hour ?? plan.value.reminderHour,
-      reminderMinute: minute ?? plan.value.reminderMinute,
+      reminderHour: hour ?? current.reminderHour,
+      reminderMinute: minute ?? current.reminderMinute,
     );
-    await _persist(updated);
+    final updatedMap = Map<KhatmaType, KhatmaPlanModel>.from(plans.value)
+      ..[type] = updated;
+    await _persistMap(updatedMap);
     await _syncReminderNotification(updated);
   }
 
-  Future<void> resetPlan() async {
+  Future<void> resetPlan({KhatmaType type = KhatmaType.tilawah}) async {
+    final prev = planFor(type);
     final updated = KhatmaPlanModel(
+      type: type,
+      unit: prev.unit,
+      dailyPagesTarget: KhatmaPlanModel.defaultDailyTarget(type, prev.unit),
       isActive: false,
-      completedKhatmasCount: plan.value.completedKhatmasCount,
-      streakDays: plan.value.streakDays,
-      lastCompletedWirdDate: plan.value.lastCompletedWirdDate,
+      completedKhatmasCount: prev.completedKhatmasCount,
+      streakDays: prev.streakDays,
+      lastCompletedWirdDate: prev.lastCompletedWirdDate,
     );
-    await _persist(updated);
-    await AzanNotificationService.cancelWirdReminder();
+    final updatedMap = Map<KhatmaType, KhatmaPlanModel>.from(plans.value)
+      ..[type] = updated;
+    await _persistMap(updatedMap);
+    if (activePlans.every((p) => !p.reminderEnabled)) {
+      await AzanNotificationService.cancelWirdReminder();
+    }
   }
 
-  /// Marks [pageNumber] as read for today's Wird and advances Khatma progress.
-  Future<WirdMarkResult> markPageRead(int pageNumber) async {
-    await _syncForToday();
-    final current = plan.value;
+  /// Marks a single unit position (page number, aya ID, or rub number) complete.
+  Future<WirdMarkResult> markUnitItemCompleted(
+    int itemPosition, {
+    KhatmaType type = KhatmaType.tilawah,
+  }) async {
+    await _syncAllForToday();
+    final current = planFor(type);
     if (!current.isActive) return const WirdMarkResult();
 
-    final safePage = pageNumber.clamp(1, AppConstants.totalQuranPages);
+    final maxTotal = current.maxTotalUnits;
+    final safePos = itemPosition.clamp(1, maxTotal);
     final todayKey = formatDateKey(DateTime.now());
     final alreadyCompletedToday = current.isTodayWirdCompleted;
     final alreadyCompletedKhatma = current.isKhatmaCompleted;
 
-    final updatedTodayPages = List<int>.from(current.todayPagesRead);
-    if (!updatedTodayPages.contains(safePage)) {
-      updatedTodayPages.add(safePage);
+    final updatedTodayItems = List<int>.from(current.todayPagesRead);
+    if (!updatedTodayItems.contains(safePos)) {
+      updatedTodayItems.add(safePos);
     }
 
-    // Advance currentPage & completedPagesCount when reading from/past currentPage
-    var nextCurrentPage = current.currentPage;
+    var nextCurrentPos = current.currentPage;
     var nextCompletedCount = current.completedPagesCount;
 
-    if (safePage >= current.startPage) {
-      final expectedCompleted = (safePage - current.startPage + 1).clamp(
+    if (safePos >= current.startPage) {
+      final expectedCompleted = (safePos - current.startPage + 1).clamp(
         0,
         current.totalPagesToRead,
       );
       if (expectedCompleted > nextCompletedCount) {
         nextCompletedCount = expectedCompleted;
       }
-      if (safePage >= nextCurrentPage) {
-        nextCurrentPage = (safePage + 1).clamp(1, AppConstants.totalQuranPages);
+      if (safePos >= nextCurrentPos) {
+        nextCurrentPos = (safePos + 1).clamp(1, maxTotal);
       }
     }
 
     final nowCompletedToday =
-        updatedTodayPages.length >= current.dailyPagesTarget;
+        updatedTodayItems.length >= current.dailyPagesTarget;
     final justCompletedToday = !alreadyCompletedToday && nowCompletedToday;
 
     var nextStreak = current.streakDays;
@@ -197,16 +260,18 @@ class KhatmaService {
     }
 
     final updated = current.copyWith(
-      currentPage: nextCurrentPage,
+      currentPage: nextCurrentPos,
       completedPagesCount: nextCompletedCount,
       todayDateKey: todayKey,
-      todayPagesRead: updatedTodayPages,
+      todayPagesRead: updatedTodayItems,
       streakDays: nextStreak,
       lastCompletedWirdDate: nextLastWirdDate,
       completedKhatmasCount: nextCompletedKhatmas,
     );
 
-    await _persist(updated);
+    final updatedMap = Map<KhatmaType, KhatmaPlanModel>.from(plans.value)
+      ..[type] = updated;
+    await _persistMap(updatedMap);
 
     return WirdMarkResult(
       justCompletedTodayWird: justCompletedToday,
@@ -214,35 +279,78 @@ class KhatmaService {
     );
   }
 
-  /// Convenience action to mark all remaining pages of today's Wird complete at once.
-  Future<WirdMarkResult> completeTodayWird() async {
-    await _syncForToday();
-    final current = plan.value;
-    if (!current.isActive) return const WirdMarkResult();
+  /// Convenience for marking a Mushaf page read (updates a pages-based plan).
+  Future<WirdMarkResult> markPageRead(
+    int pageNumber, {
+    KhatmaType? type,
+  }) async {
+    final targetType = type ?? _findActivePagesPlanType();
+    if (targetType == null) return const WirdMarkResult();
+    final target = planFor(targetType);
+    if (!target.isActive || target.unit != KhatmaUnit.pages) {
+      return const WirdMarkResult();
+    }
+    return markUnitItemCompleted(pageNumber, type: targetType);
+  }
+
+  /// Advances the given plan by [count] units (e.g., +1 ayah, +1 rub, +1 page).
+  Future<WirdMarkResult> advanceByUnits({
+    required KhatmaType type,
+    int count = 1,
+  }) async {
+    await _syncAllForToday();
+    final current = planFor(type);
+    if (!current.isActive || count <= 0) return const WirdMarkResult();
 
     var result = const WirdMarkResult();
-    final remaining = current.todayRemainingPages;
-    if (remaining <= 0) return result;
-
     final start = current.currentPage;
-    for (var i = 0; i < remaining; i++) {
-      final targetPage = (start + i).clamp(1, AppConstants.totalQuranPages);
-      final stepResult = await markPageRead(targetPage);
+    for (var i = 0; i < count; i++) {
+      final pos = (start + i).clamp(1, current.maxTotalUnits);
+      final step = await markUnitItemCompleted(pos, type: type);
       result = WirdMarkResult(
         justCompletedTodayWird:
-            result.justCompletedTodayWird || stepResult.justCompletedTodayWird,
+            result.justCompletedTodayWird || step.justCompletedTodayWird,
         justCompletedKhatma:
-            result.justCompletedKhatma || stepResult.justCompletedKhatma,
+            result.justCompletedKhatma || step.justCompletedKhatma,
       );
-      if (targetPage == AppConstants.totalQuranPages) break;
+      if (pos == current.maxTotalUnits) break;
     }
     return result;
   }
 
-  Future<void> _persist(KhatmaPlanModel model) async {
-    plan.value = model;
+  /// Marks all remaining units of today's Wird complete at once.
+  Future<WirdMarkResult> completeTodayWird({
+    KhatmaType type = KhatmaType.tilawah,
+  }) async {
+    await _syncAllForToday();
+    final current = planFor(type);
+    if (!current.isActive || current.todayRemainingPages <= 0) {
+      return const WirdMarkResult();
+    }
+    return advanceByUnits(type: type, count: current.todayRemainingPages);
+  }
+
+  KhatmaType? _findActivePagesPlanType() {
+    for (final type in KhatmaType.values) {
+      final p = planFor(type);
+      if (p.isActive && p.unit == KhatmaUnit.pages) return type;
+    }
+    return null;
+  }
+
+  void _updatePrimaryPlan() {
+    final active = activePlans;
+    plan.value = active.isNotEmpty ? active.first : planFor(KhatmaType.tilawah);
+  }
+
+  Future<void> _persistMap(Map<KhatmaType, KhatmaPlanModel> map) async {
+    plans.value = map;
+    _updatePrimaryPlan();
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_prefKey, jsonEncode(model.toJson()));
+    final encoded = {
+      for (final entry in map.entries) entry.key.name: entry.value.toJson(),
+    };
+    await prefs.setString(_prefPlansKey, jsonEncode(encoded));
   }
 
   Future<void> _syncReminderNotification(KhatmaPlanModel model) async {
@@ -252,7 +360,7 @@ class KhatmaService {
         minute: model.reminderMinute,
         dailyPages: model.dailyPagesTarget,
       );
-    } else {
+    } else if (activePlans.every((p) => !p.reminderEnabled)) {
       await AzanNotificationService.cancelWirdReminder();
     }
   }

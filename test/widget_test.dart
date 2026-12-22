@@ -1,4 +1,9 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:mohtadon/core/constants/app_constants.dart';
 import 'package:mohtadon/core/services/audio_player_service.dart';
 import 'package:mohtadon/core/services/ayah_notes_service.dart';
@@ -8,9 +13,13 @@ import 'package:mohtadon/core/services/kids_corner_service.dart';
 import 'package:mohtadon/core/services/location_service.dart';
 import 'package:mohtadon/core/services/offline_audio_service.dart';
 import 'package:mohtadon/core/services/prayer_settings_service.dart';
+import 'package:mohtadon/core/services/prayer_timings_cache.dart';
 import 'package:mohtadon/core/services/seasonal_tools_service.dart';
+import 'package:mohtadon/core/widgets/app_shimmer.dart';
 import 'package:mohtadon/features/azkar/data/models/azkar_models.dart';
+import 'package:mohtadon/features/home/domain/use_cases/get_day_prayer_times_use_case.dart';
 import 'package:mohtadon/features/kids_corner/data/kids_content_data.dart';
+import 'package:mohtadon/features/kids_corner/presentation/widgets/kids_celebration_widget.dart';
 import 'package:mohtadon/features/prayer_tracker/presentation/controllers/prayer_tracker_cubit.dart';
 import 'package:mohtadon/features/quran/data/models/khatma_plan_model.dart';
 import 'package:mohtadon/features/quran/data/models/quran_models.dart';
@@ -135,6 +144,49 @@ void main() {
         expect(service.plan.value.streakDays, 1);
         expect(service.plan.value.completedKhatmasCount, 1);
         expect(service.plan.value.isKhatmaCompleted, isTrue);
+      },
+    );
+
+    test(
+      'supports simultaneous Tilawah (pages), Hifz (ayat), and Murajaah (rub) plans',
+      () async {
+        TestWidgetsFlutterBinding.ensureInitialized();
+        SharedPreferences.setMockInitialValues({});
+
+        final service = KhatmaService();
+        await service.init();
+
+        await service.startNewPlan(
+          type: KhatmaType.tilawah,
+          unit: KhatmaUnit.pages,
+          dailyPagesTarget: 20,
+        );
+        await service.startNewPlan(
+          type: KhatmaType.hifz,
+          unit: KhatmaUnit.ayat,
+          dailyPagesTarget: 5,
+        );
+        await service.startNewPlan(
+          type: KhatmaType.murajaah,
+          unit: KhatmaUnit.rub,
+          dailyPagesTarget: 4,
+        );
+
+        expect(service.activePlans.length, 3);
+        expect(service.planFor(KhatmaType.hifz).maxTotalUnits, 6236);
+        expect(service.planFor(KhatmaType.murajaah).maxTotalUnits, 240);
+
+        final hifzRes = await service.advanceByUnits(
+          type: KhatmaType.hifz,
+          count: 5,
+        );
+        expect(hifzRes.justCompletedTodayWird, isTrue);
+        expect(service.planFor(KhatmaType.hifz).todayReadCount, 5);
+        expect(service.planFor(KhatmaType.hifz).currentPosition, 6);
+
+        await service.advanceByUnits(type: KhatmaType.murajaah, count: 2);
+        expect(service.planFor(KhatmaType.murajaah).todayReadCount, 2);
+        expect(service.planFor(KhatmaType.murajaah).todayRemainingPages, 2);
       },
     );
   });
@@ -386,36 +438,42 @@ void main() {
   });
 
   group('Kids Corner', () {
-    test('KidsCornerService awards stars, tracks highlights, and unlocks days', () async {
-      TestWidgetsFlutterBinding.ensureInitialized();
-      SharedPreferences.setMockInitialValues({});
+    test(
+      'KidsCornerService awards stars, tracks highlights, and unlocks days',
+      () async {
+        TestWidgetsFlutterBinding.ensureInitialized();
+        SharedPreferences.setMockInitialValues({});
 
-      final kids = KidsCornerService();
-      await kids.init();
-      expect(kids.state.value.isEnabled, isFalse);
+        final kids = KidsCornerService();
+        await kids.init();
+        expect(kids.state.value.isEnabled, isFalse);
 
-      await kids.setEnabled(true);
-      await kids.setChildName('عمر');
-      await kids.completeZekr(zekrId: 'before_sleep', situationTitle: 'قبل النوم');
-      await kids.toggleSmallStep(
-        stepId: 'step_help',
-        parentHighlightText: 'ساعد في البيت بروح جميلة',
-      );
-      await kids.completeStory(
-        storyId: 'mercy_cat',
-        storyTitle: 'رحمة بالقطة الصغيرة',
-      );
-      await kids.rewardGameWin(gameName: 'رتّب خطوات الوضوء');
+        await kids.setEnabled(true);
+        await kids.setChildName('عمر');
+        await kids.completeZekr(
+          zekrId: 'before_sleep',
+          situationTitle: 'قبل النوم',
+        );
+        await kids.toggleSmallStep(
+          stepId: 'step_help',
+          parentHighlightText: 'ساعد في البيت بروح جميلة',
+        );
+        await kids.completeStory(
+          storyId: 'mercy_cat',
+          storyTitle: 'رحمة بالقطة الصغيرة',
+        );
+        await kids.rewardGameWin(gameName: 'رتّب خطوات الوضوء');
 
-      expect(kids.state.value.isEnabled, isTrue);
-      expect(kids.state.value.childName, 'عمر');
-      expect(kids.state.value.stars, 6); // 1 zekr + 1 step + 2 story + 2 game
-      expect(kids.state.value.activeDaysCount, 1);
-      expect(kids.state.value.weeklyHighlights.length, 4);
-      expect(KidsContentData.situationalAzkar.length, 6);
-      expect(KidsContentData.stories.length, 5);
-      expect(KidsContentData.wuduSteps.length, 6);
-    });
+        expect(kids.state.value.isEnabled, isTrue);
+        expect(kids.state.value.childName, 'عمر');
+        expect(kids.state.value.stars, 6); // 1 zekr + 1 step + 2 story + 2 game
+        expect(kids.state.value.activeDaysCount, 1);
+        expect(kids.state.value.weeklyHighlights.length, 4);
+        expect(KidsContentData.situationalAzkar.length, 6);
+        expect(KidsContentData.stories.length, 5);
+        expect(KidsContentData.wuduSteps.length, 6);
+      },
+    );
   });
 
   group('PrayerTracker Time Gate', () {
@@ -461,5 +519,72 @@ void main() {
         isFalse,
       );
     });
+
+    test(
+      'PrayerTrackerCubit starts in shimmer loading state and loads cached timings on first open',
+      () async {
+        TestWidgetsFlutterBinding.ensureInitialized();
+        await initializeDateFormatting('ar');
+        SharedPreferences.setMockInitialValues({});
+        PrayerTimingsCache.clearMemory();
+
+        const sampleTimings = GetDayPrayerTimesResponse(
+          fajr: '05:15',
+          dhuhr: '12:05',
+          asr: '15:10',
+          maghrib: '17:30',
+          isha: '18:55',
+        );
+        final today = DateTime.now();
+        await LocationService.saveCoordinates(30.0444, 31.2357);
+        await PrayerTimingsCache.save(
+          date: today,
+          latitude: 30.0444,
+          longitude: 31.2357,
+          timings: sampleTimings,
+        );
+
+        final cubit = PrayerTrackerCubit();
+        expect(cubit.state.isLoading, isTrue);
+
+        await cubit.onTabVisible();
+        expect(cubit.state.isLoading, isFalse);
+        expect(cubit.state.errorMessage, isNull);
+        expect(cubit.state.prayers.length, 5);
+        expect(cubit.state.prayers.first.key, 'fajr');
+        await cubit.close();
+      },
+    );
+
+    testWidgets('AppShimmer renders placeholder skeleton smoothly', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: AppShimmer(child: ShimmerBox(width: 120, height: 24)),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(AppShimmer), findsOneWidget);
+      expect(find.byType(ShimmerBox), findsOneWidget);
+    });
+
+    test(
+      'Kids Corner celebration dotLottie assets load as valid JSON',
+      () async {
+        TestWidgetsFlutterBinding.ensureInitialized();
+        for (final style in KidsCelebrationStyle.values) {
+          final widget = KidsCelebrationLottie(style: style);
+          expect(widget.assetPath.startsWith('assets/'), isFalse);
+          final raw = await rootBundle.loadString(widget.fullAssetPath);
+          final decoded = jsonDecode(raw) as Map<String, dynamic>;
+          expect(decoded['layers'], isA<List<dynamic>>());
+          expect((decoded['layers'] as List<dynamic>).isNotEmpty, isTrue);
+          expect((decoded['op'] as num), greaterThan(decoded['ip'] as num));
+        }
+      },
+    );
   });
 }

@@ -92,12 +92,12 @@ class DailyHabitsState extends Equatable {
       fridaySalawatCount: fridaySalawatCount ?? this.fridaySalawatCount,
       todayPrayersDone: todayPrayersDone ?? this.todayPrayersDone,
       todayPerformedPrayers:
-      todayPerformedPrayers ?? this.todayPerformedPrayers,
+          todayPerformedPrayers ?? this.todayPerformedPrayers,
       yesterdayIshaPerformed:
-      yesterdayIshaPerformed ?? this.yesterdayIshaPerformed,
+          yesterdayIshaPerformed ?? this.yesterdayIshaPerformed,
       feedbackMode: feedbackMode ?? this.feedbackMode,
       azkarRemindersEnabled:
-      azkarRemindersEnabled ?? this.azkarRemindersEnabled,
+          azkarRemindersEnabled ?? this.azkarRemindersEnabled,
     );
   }
 
@@ -188,8 +188,7 @@ class DailyHabitsService {
     final yesterdayKey = todayKey(
       DateTime.now().subtract(const Duration(days: 1)),
     );
-    final yesterdayIsha =
-        prefs.getBool('prayer_${yesterdayKey}_isha') ?? false;
+    final yesterdayIsha = prefs.getBool('prayer_${yesterdayKey}_isha') ?? false;
 
     state.value = DailyHabitsState(
       dateKey: key,
@@ -220,8 +219,7 @@ class DailyHabitsService {
     final yesterdayKey = todayKey(
       DateTime.now().subtract(const Duration(days: 1)),
     );
-    final yesterdayIsha =
-        prefs.getBool('prayer_${yesterdayKey}_isha') ?? false;
+    final yesterdayIsha = prefs.getBool('prayer_${yesterdayKey}_isha') ?? false;
     state.value = state.value.copyWith(
       dateKey: key,
       todayPrayersDone: performedSet.length,

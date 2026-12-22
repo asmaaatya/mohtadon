@@ -24,10 +24,12 @@ class QuranMushafScreen extends StatefulWidget {
     super.key,
     this.initialPage = 1,
     this.isWirdMode = false,
+    this.wirdType,
   });
 
   final int initialPage;
   final bool isWirdMode;
+  final KhatmaType? wirdType;
 
   @override
   State<QuranMushafScreen> createState() => _QuranMushafScreenState();
@@ -86,13 +88,19 @@ class _QuranMushafScreenState extends State<QuranMushafScreen> {
     final previousPage = _currentPage;
     unawaited(QuranCubit.saveLastReadPage(pageNumber));
 
-    // When advancing forward through the Mushaf with an active Khatma plan,
+    // When advancing forward through the Mushaf with an active pages-based plan,
     // automatically count the page the user just finished reading.
     if (fromSwipe && pageNumber == previousPage + 1) {
       final khatma = di<KhatmaService>();
-      if (khatma.plan.value.isActive) {
-        final result = await khatma.markPageRead(previousPage);
-        _handleWirdResult(result, khatma.plan.value);
+      final activePlan = widget.wirdType != null
+          ? khatma.planFor(widget.wirdType!)
+          : khatma.plan.value;
+      if (activePlan.isActive && activePlan.unit == KhatmaUnit.pages) {
+        final result = await khatma.markPageRead(
+          previousPage,
+          type: activePlan.type,
+        );
+        _handleWirdResult(result, khatma.planFor(activePlan.type));
       }
     }
 
@@ -107,12 +115,17 @@ class _QuranMushafScreenState extends State<QuranMushafScreen> {
     });
   }
 
-  Future<void> _markCurrentPageRead() async {
+  Future<void> _markCurrentWirdStep(KhatmaPlanModel activePlan) async {
     final khatma = di<KhatmaService>();
-    if (!khatma.plan.value.isActive) return;
+    if (!activePlan.isActive) return;
     unawaited(HapticFeedback.lightImpact());
-    final result = await khatma.markPageRead(_currentPage);
-    _handleWirdResult(result, khatma.plan.value);
+    final WirdMarkResult result;
+    if (activePlan.unit == KhatmaUnit.pages) {
+      result = await khatma.markPageRead(_currentPage, type: activePlan.type);
+    } else {
+      result = await khatma.advanceByUnits(type: activePlan.type, count: 1);
+    }
+    _handleWirdResult(result, khatma.planFor(activePlan.type));
   }
 
   void _handleWirdResult(WirdMarkResult result, KhatmaPlanModel updatedPlan) {
@@ -361,22 +374,28 @@ class _QuranMushafScreenState extends State<QuranMushafScreen> {
         body: Column(
           children: [
             // Live Daily Wird Banner when a Khatma plan is active
-            ValueListenableBuilder<KhatmaPlanModel>(
-              valueListenable: khatmaService.plan,
-              builder: (context, plan, _) {
+            ValueListenableBuilder<Map<KhatmaType, KhatmaPlanModel>>(
+              valueListenable: khatmaService.plans,
+              builder: (context, plansMap, _) {
+                final plan = widget.wirdType != null
+                    ? (plansMap[widget.wirdType!] ??
+                          KhatmaPlanModel(type: widget.wirdType!))
+                    : khatmaService.plan.value;
                 if (!plan.isActive) return const SizedBox.shrink();
                 final accent = plan.isTodayWirdCompleted
                     ? AppColorManager.success
                     : primary;
-                final pageAlreadyReadToday = plan.todayPagesRead.contains(
-                  _currentPage,
-                );
+                final unitSingular = KhatmaPlanModel.unitSingular(plan.unit);
+                final typeShort = KhatmaPlanModel.typeShortLabel(plan.type);
+                final pageAlreadyReadToday =
+                    plan.unit == KhatmaUnit.pages &&
+                    plan.todayPagesRead.contains(_currentPage);
 
                 return InkWell(
                   onTap: () {
                     Navigator.of(context).push(
                       MaterialPageRoute<void>(
-                        builder: (_) => const KhatmaScreen(),
+                        builder: (_) => KhatmaScreen(initialType: plan.type),
                       ),
                     );
                   },
@@ -407,8 +426,8 @@ class _QuranMushafScreenState extends State<QuranMushafScreen> {
                             Expanded(
                               child: Text(
                                 plan.isTodayWirdCompleted
-                                    ? 'أتممت ورد اليوم ✓ (${plan.todayReadCount}/${plan.dailyPagesTarget})'
-                                    : 'ورد اليوم: ${plan.todayReadCount} / ${plan.dailyPagesTarget} صفحة • المتبقي ${plan.todayRemainingPages}',
+                                    ? 'أتممت ورد $typeShort ✓ (${plan.todayReadCount}/${plan.dailyTarget})'
+                                    : 'ورد $typeShort: ${plan.todayReadCount} / ${plan.dailyTarget} $unitSingular • متبقي ${plan.todayRemainingPages}',
                                 style: TextStyle(
                                   fontSize: 12.sp,
                                   fontWeight: FontWeight.bold,
@@ -419,7 +438,7 @@ class _QuranMushafScreenState extends State<QuranMushafScreen> {
                             InkWell(
                               onTap: pageAlreadyReadToday
                                   ? null
-                                  : _markCurrentPageRead,
+                                  : () => _markCurrentWirdStep(plan),
                               borderRadius: BorderRadius.circular(14.r),
                               child: Container(
                                 padding: EdgeInsets.symmetric(
@@ -433,9 +452,11 @@ class _QuranMushafScreenState extends State<QuranMushafScreen> {
                                   borderRadius: BorderRadius.circular(14.r),
                                 ),
                                 child: Text(
-                                  pageAlreadyReadToday
-                                      ? 'قُرئت ✓'
-                                      : 'تمت الصفحة ✓',
+                                  plan.unit == KhatmaUnit.pages
+                                      ? (pageAlreadyReadToday
+                                            ? 'قُرئت ✓'
+                                            : 'تمت الصفحة ✓')
+                                      : '+1 $unitSingular ✓',
                                   style: TextStyle(
                                     color: Colors.white,
                                     fontSize: 11.sp,

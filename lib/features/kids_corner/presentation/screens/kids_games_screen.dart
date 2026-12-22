@@ -10,6 +10,7 @@ import 'package:mohtadon/core/services/services_locator.dart';
 import 'package:mohtadon/core/theme/app_color_manager.dart';
 import 'package:mohtadon/features/kids_corner/data/kids_content_data.dart';
 import 'package:mohtadon/features/kids_corner/data/models/kids_models.dart';
+import 'package:mohtadon/features/kids_corner/presentation/widgets/kids_celebration_widget.dart';
 
 class KidsGamesScreen extends StatelessWidget {
   const KidsGamesScreen({super.key});
@@ -687,8 +688,11 @@ class _GameWinView extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text('🎉⭐🎉', style: TextStyle(fontSize: 48.sp)),
-                SizedBox(height: 12.h),
+                KidsCelebrationLottie(
+                  style: KidsCelebrationStyle.trophy,
+                  size: 150.w,
+                ),
+                SizedBox(height: 8.h),
                 Text(
                   title,
                   textAlign: TextAlign.center,

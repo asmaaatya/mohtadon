@@ -7,6 +7,7 @@ import 'package:mohtadon/core/services/kids_corner_service.dart';
 import 'package:mohtadon/core/services/services_locator.dart';
 import 'package:mohtadon/core/theme/app_color_manager.dart';
 import 'package:mohtadon/features/kids_corner/data/kids_content_data.dart';
+import 'package:mohtadon/features/kids_corner/presentation/widgets/kids_celebration_widget.dart';
 
 class KidsAlbumStepsScreen extends StatelessWidget {
   const KidsAlbumStepsScreen({super.key});
@@ -52,13 +53,11 @@ class KidsAlbumStepsScreen extends StatelessWidget {
                             parentHighlightText: step.parentHighlightText,
                           );
                           if (!context.mounted || done) return;
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              backgroundColor: AppColorManager.success,
-                              content: Text(
-                                'برافو يا ${state.childName}! خطوة جميلة ونجمة جديدة ⭐',
-                              ),
-                              duration: const Duration(seconds: 2),
+                          unawaited(
+                            KidsCelebrationDialog.show(
+                              context,
+                              title: 'برافو يا ${state.childName}!',
+                              subtitle: 'خطوة جميلة ونجمة جديدة في ألبومك ⭐',
                             ),
                           );
                         },

@@ -1,24 +1,56 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:mohtadon/core/services/khatma_service.dart';
+import 'package:mohtadon/core/services/quran_database_service.dart';
 import 'package:mohtadon/core/services/services_locator.dart';
 import 'package:mohtadon/core/theme/app_color_manager.dart';
 import 'package:mohtadon/features/quran/data/models/khatma_plan_model.dart';
 import 'package:mohtadon/features/quran/presentation/screens/khatma_screen.dart';
 import 'package:mohtadon/features/quran/presentation/screens/quran_mushaf_screen.dart';
 
-class DailyWirdCard extends StatelessWidget {
+class DailyWirdCard extends StatefulWidget {
   const DailyWirdCard({super.key});
+
+  @override
+  State<DailyWirdCard> createState() => _DailyWirdCardState();
+}
+
+class _DailyWirdCardState extends State<DailyWirdCard> {
+  KhatmaType? _selectedType;
+
+  Future<void> _openWirdInMushaf(KhatmaPlanModel plan) async {
+    var page = plan.estimatedMushafPage;
+    if (plan.unit == KhatmaUnit.ayat) {
+      page = await di<QuranDatabaseService>().getPageForAyaId(
+        plan.currentPosition,
+      );
+    }
+    if (!mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => QuranMushafScreen(
+          initialPage: page,
+          isWirdMode: true,
+          wirdType: plan.type,
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final service = di<KhatmaService>();
     final primary = Theme.of(context).primaryColor;
 
-    return ValueListenableBuilder<KhatmaPlanModel>(
-      valueListenable: service.plan,
-      builder: (context, plan, _) {
-        if (!plan.isActive) {
+    return ValueListenableBuilder<Map<KhatmaType, KhatmaPlanModel>>(
+      valueListenable: service.plans,
+      builder: (context, plansMap, _) {
+        final activePlans = KhatmaType.values
+            .map((t) => plansMap[t] ?? KhatmaPlanModel(type: t))
+            .where((p) => p.isActive)
+            .toList();
+
+        if (activePlans.isEmpty) {
           return InkWell(
             onTap: () {
               Navigator.of(context).push(
@@ -60,7 +92,7 @@ class DailyWirdCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'ابدأ وردك اليومي وختمتك',
+                          'ابدأ ختمتك (تلاوة • حفظ • مراجعة)',
                           style: TextStyle(
                             fontSize: 15.sp,
                             fontWeight: FontWeight.bold,
@@ -68,7 +100,7 @@ class DailyWirdCard extends StatelessWidget {
                         ),
                         SizedBox(height: 4.h),
                         Text(
-                          'حدد هدفك اليومي وتابعه مباشرة من المصحف',
+                          'بالصفحات أو بالآيات أو بالأرباع — متابعة مباشرة من المصحف',
                           style: TextStyle(
                             fontSize: 12.sp,
                             color: Colors.grey.shade600,
@@ -88,14 +120,21 @@ class DailyWirdCard extends StatelessWidget {
           );
         }
 
-        final accent = plan.isTodayWirdCompleted
+        final currentPlan = activePlans.firstWhere(
+          (p) => p.type == _selectedType,
+          orElse: () => activePlans.first,
+        );
+        final accent = currentPlan.isTodayWirdCompleted
             ? AppColorManager.success
             : primary;
+        final unitLabel = KhatmaPlanModel.unitSingular(currentPlan.unit);
 
         return InkWell(
           onTap: () {
             Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const KhatmaScreen()),
+              MaterialPageRoute<void>(
+                builder: (_) => KhatmaScreen(initialType: currentPlan.type),
+              ),
             );
           },
           borderRadius: BorderRadius.circular(18.r),
@@ -116,6 +155,31 @@ class DailyWirdCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (activePlans.length > 1) ...[
+                  Row(
+                    children: activePlans.map((p) {
+                      final selected = p.type == currentPlan.type;
+                      return Padding(
+                        padding: EdgeInsetsDirectional.only(end: 6.w),
+                        child: ChoiceChip(
+                          label: Text(
+                            KhatmaPlanModel.typeShortLabel(p.type),
+                            style: TextStyle(
+                              fontSize: 11.sp,
+                              color: selected ? Colors.white : null,
+                            ),
+                          ),
+                          selected: selected,
+                          selectedColor: primary,
+                          visualDensity: VisualDensity.compact,
+                          onSelected: (_) =>
+                              setState(() => _selectedType = p.type),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                  SizedBox(height: 8.h),
+                ],
                 Row(
                   children: [
                     Container(
@@ -125,7 +189,7 @@ class DailyWirdCard extends StatelessWidget {
                         borderRadius: BorderRadius.circular(10.r),
                       ),
                       child: Icon(
-                        plan.isTodayWirdCompleted
+                        currentPlan.isTodayWirdCompleted
                             ? Icons.verified_rounded
                             : Icons.menu_book_rounded,
                         color: accent,
@@ -138,16 +202,16 @@ class DailyWirdCard extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'ورد القرآن اليومي',
+                            KhatmaPlanModel.typeLabel(currentPlan.type),
                             style: TextStyle(
                               fontSize: 15.sp,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
                           Text(
-                            plan.isTodayWirdCompleted
-                                ? 'أتممت ورد اليوم بحمد الله • الختمة ${(plan.overallProgress * 100).round()}%'
-                                : 'صفحة ${plan.currentPage} • متبقي ${plan.todayRemainingPages} صفحة اليوم',
+                            currentPlan.isTodayWirdCompleted
+                                ? 'أتممت ورد اليوم ✓ • الختمة ${(currentPlan.overallProgress * 100).round()}%'
+                                : '$unitLabel ${currentPlan.currentPosition} • متبقي ${currentPlan.todayRemainingPages} $unitLabel اليوم',
                             style: TextStyle(
                               fontSize: 12.sp,
                               color: Colors.grey.shade600,
@@ -156,7 +220,7 @@ class DailyWirdCard extends StatelessWidget {
                         ],
                       ),
                     ),
-                    if (plan.streakDays > 0)
+                    if (currentPlan.streakDays > 0)
                       Container(
                         padding: EdgeInsets.symmetric(
                           horizontal: 8.w,
@@ -176,7 +240,7 @@ class DailyWirdCard extends StatelessWidget {
                             ),
                             SizedBox(width: 2.w),
                             Text(
-                              '${plan.streakDays}',
+                              '${currentPlan.streakDays}',
                               style: TextStyle(
                                 color: AppColorManager.accentOrange,
                                 fontWeight: FontWeight.bold,
@@ -192,7 +256,7 @@ class DailyWirdCard extends StatelessWidget {
                 ClipRRect(
                   borderRadius: BorderRadius.circular(8.r),
                   child: LinearProgressIndicator(
-                    value: plan.todayProgress,
+                    value: currentPlan.todayProgress,
                     minHeight: 7.h,
                     backgroundColor: accent.withOpacity(0.14),
                     color: accent,
@@ -202,7 +266,7 @@ class DailyWirdCard extends StatelessWidget {
                 Row(
                   children: [
                     Text(
-                      '${plan.todayReadCount} / ${plan.dailyPagesTarget} صفحة',
+                      '${currentPlan.todayReadCount} / ${currentPlan.dailyTarget} $unitLabel',
                       style: TextStyle(
                         fontSize: 12.sp,
                         fontWeight: FontWeight.bold,
@@ -211,16 +275,7 @@ class DailyWirdCard extends StatelessWidget {
                     ),
                     const Spacer(),
                     ElevatedButton.icon(
-                      onPressed: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => QuranMushafScreen(
-                              initialPage: plan.currentPage,
-                              isWirdMode: true,
-                            ),
-                          ),
-                        );
-                      },
+                      onPressed: () => _openWirdInMushaf(currentPlan),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: accent,
                         foregroundColor: Colors.white,
@@ -236,7 +291,9 @@ class DailyWirdCard extends StatelessWidget {
                       ),
                       icon: Icon(Icons.play_arrow_rounded, size: 18.sp),
                       label: Text(
-                        plan.isTodayWirdCompleted ? 'مواصلة' : 'أكمل وردك',
+                        currentPlan.isTodayWirdCompleted
+                            ? 'مواصلة'
+                            : 'أكمل وردك',
                         style: TextStyle(
                           fontSize: 12.sp,
                           fontWeight: FontWeight.bold,
