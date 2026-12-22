@@ -24,6 +24,8 @@ class DailyHabitsState extends Equatable {
     this.fridayKahfDone = false,
     this.fridaySalawatCount = 0,
     this.todayPrayersDone = 0,
+    this.todayPerformedPrayers = const {},
+    this.yesterdayIshaPerformed = false,
     this.feedbackMode = TapFeedbackMode.haptic,
     this.azkarRemindersEnabled = true,
   });
@@ -38,6 +40,8 @@ class DailyHabitsState extends Equatable {
   final bool fridayKahfDone;
   final int fridaySalawatCount;
   final int todayPrayersDone;
+  final Set<String> todayPerformedPrayers;
+  final bool yesterdayIshaPerformed;
   final TapFeedbackMode feedbackMode;
   final bool azkarRemindersEnabled;
 
@@ -71,6 +75,8 @@ class DailyHabitsState extends Equatable {
     bool? fridayKahfDone,
     int? fridaySalawatCount,
     int? todayPrayersDone,
+    Set<String>? todayPerformedPrayers,
+    bool? yesterdayIshaPerformed,
     TapFeedbackMode? feedbackMode,
     bool? azkarRemindersEnabled,
   }) {
@@ -85,6 +91,10 @@ class DailyHabitsState extends Equatable {
       fridayKahfDone: fridayKahfDone ?? this.fridayKahfDone,
       fridaySalawatCount: fridaySalawatCount ?? this.fridaySalawatCount,
       todayPrayersDone: todayPrayersDone ?? this.todayPrayersDone,
+      todayPerformedPrayers:
+          todayPerformedPrayers ?? this.todayPerformedPrayers,
+      yesterdayIshaPerformed:
+          yesterdayIshaPerformed ?? this.yesterdayIshaPerformed,
       feedbackMode: feedbackMode ?? this.feedbackMode,
       azkarRemindersEnabled:
           azkarRemindersEnabled ?? this.azkarRemindersEnabled,
@@ -103,6 +113,8 @@ class DailyHabitsState extends Equatable {
     fridayKahfDone,
     fridaySalawatCount,
     todayPrayersDone,
+    todayPerformedPrayers,
+    yesterdayIshaPerformed,
     feedbackMode,
     azkarRemindersEnabled,
   ];
@@ -172,7 +184,12 @@ class DailyHabitsService {
         .values[modeIndex.clamp(0, TapFeedbackMode.values.length - 1)];
     final remindersEnabled = prefs.getBool(_prefAzkarReminders) ?? true;
 
-    final prayersDone = _countTodayPrayers(prefs, key);
+    final performedSet = _performedPrayersSet(prefs, key);
+    final yesterdayKey = todayKey(
+      DateTime.now().subtract(const Duration(days: 1)),
+    );
+    final yesterdayIsha =
+        prefs.getBool('prayer_${yesterdayKey}_isha') ?? false;
 
     state.value = DailyHabitsState(
       dateKey: key,
@@ -184,7 +201,9 @@ class DailyHabitsService {
       sleepProgress: prefs.getDouble('azkar_${key}_sleep_prog') ?? 0.0,
       fridayKahfDone: prefs.getBool('friday_${key}_kahf_done') ?? false,
       fridaySalawatCount: prefs.getInt('friday_${key}_salawat') ?? 0,
-      todayPrayersDone: prayersDone,
+      todayPrayersDone: performedSet.length,
+      todayPerformedPrayers: performedSet,
+      yesterdayIshaPerformed: yesterdayIsha,
       feedbackMode: mode,
       azkarRemindersEnabled: remindersEnabled,
     );
@@ -197,19 +216,29 @@ class DailyHabitsService {
   Future<void> refreshTodayPrayersCount() async {
     final prefs = await SharedPreferences.getInstance();
     final key = todayKey();
-    final count = _countTodayPrayers(prefs, key);
-    state.value = state.value.copyWith(dateKey: key, todayPrayersDone: count);
+    final performedSet = _performedPrayersSet(prefs, key);
+    final yesterdayKey = todayKey(
+      DateTime.now().subtract(const Duration(days: 1)),
+    );
+    final yesterdayIsha =
+        prefs.getBool('prayer_${yesterdayKey}_isha') ?? false;
+    state.value = state.value.copyWith(
+      dateKey: key,
+      todayPrayersDone: performedSet.length,
+      todayPerformedPrayers: performedSet,
+      yesterdayIshaPerformed: yesterdayIsha,
+    );
   }
 
-  int _countTodayPrayers(SharedPreferences prefs, String key) {
+  Set<String> _performedPrayersSet(SharedPreferences prefs, String key) {
     const keys = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
-    var count = 0;
+    final performed = <String>{};
     for (final k in keys) {
       if (prefs.getBool('prayer_${key}_$k') ?? false) {
-        count++;
+        performed.add(k);
       }
     }
-    return count;
+    return performed;
   }
 
   Future<void> updateAzkarSlotProgress({

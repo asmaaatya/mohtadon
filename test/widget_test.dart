@@ -11,6 +11,7 @@ import 'package:mohtadon/core/services/prayer_settings_service.dart';
 import 'package:mohtadon/core/services/seasonal_tools_service.dart';
 import 'package:mohtadon/features/azkar/data/models/azkar_models.dart';
 import 'package:mohtadon/features/kids_corner/data/kids_content_data.dart';
+import 'package:mohtadon/features/prayer_tracker/presentation/controllers/prayer_tracker_cubit.dart';
 import 'package:mohtadon/features/quran/data/models/khatma_plan_model.dart';
 import 'package:mohtadon/features/quran/data/models/quran_models.dart';
 import 'package:mohtadon/features/reciters/data/models/reciter_models.dart';
@@ -414,6 +415,51 @@ void main() {
       expect(KidsContentData.situationalAzkar.length, 6);
       expect(KidsContentData.stories.length, 5);
       expect(KidsContentData.wuduSteps.length, 6);
+    });
+  });
+
+  group('PrayerTracker Time Gate', () {
+    test('allows marking only after prayer time arrives', () {
+      final now = DateTime(2026, 12, 22, 10, 0); // 10:00 AM
+      final today = DateTime(2026, 12, 22);
+      final yesterday = DateTime(2026, 12, 21);
+      final tomorrow = DateTime(2026, 12, 23);
+
+      // Fajr at 05:15 already passed -> allowed
+      expect(
+        PrayerTrackerCubit.canMarkPrayer(
+          selectedDate: today,
+          rawPrayerTime: '05:15 (EET)',
+          now: now,
+        ),
+        isTrue,
+      );
+      // Dhuhr at 12:05 has not arrived yet -> blocked
+      expect(
+        PrayerTrackerCubit.canMarkPrayer(
+          selectedDate: today,
+          rawPrayerTime: '12:05 (EET)',
+          now: now,
+        ),
+        isFalse,
+      );
+      // Yesterday -> allowed, Tomorrow -> blocked
+      expect(
+        PrayerTrackerCubit.canMarkPrayer(
+          selectedDate: yesterday,
+          rawPrayerTime: '20:00',
+          now: now,
+        ),
+        isTrue,
+      );
+      expect(
+        PrayerTrackerCubit.canMarkPrayer(
+          selectedDate: tomorrow,
+          rawPrayerTime: '05:00',
+          now: now,
+        ),
+        isFalse,
+      );
     });
   });
 }

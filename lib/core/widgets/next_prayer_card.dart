@@ -9,30 +9,38 @@ class NextPrayerCard extends StatelessWidget {
     required this.currentTimeAndNextSalahTimeDifference,
     required this.percentageBetweenCurrentTimeAndNextSalahTime,
     required this.doYouPrayTheLastSalah,
+    this.onTap,
   });
   final String nextSalahName;
   final String nextSalahTime;
   final String currentTimeAndNextSalahTimeDifference;
   final String percentageBetweenCurrentTimeAndNextSalahTime;
   final String doYouPrayTheLastSalah;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     double progress =
         double.tryParse(percentageBetweenCurrentTimeAndNextSalahTime) ?? 0.0;
 
-    return Container(
-      decoration: BoxDecoration(
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(24.r),
+      child: InkWell(
+        onTap: onTap,
         borderRadius: BorderRadius.circular(24.r),
-        boxShadow: [
-          BoxShadow(
-            color: Theme.of(context).primaryColor.withOpacity(0.3),
-            blurRadius: 20.r,
-            offset: Offset(0, 10.h),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(24.r),
+            boxShadow: [
+              BoxShadow(
+                color: Theme.of(context).primaryColor.withOpacity(0.3),
+                blurRadius: 20.r,
+                offset: Offset(0, 10.h),
+              ),
+            ],
           ),
-        ],
-      ),
-      child: Stack(
+          child: Stack(
         children: [
           // Background Image
           Positioned.fill(
@@ -188,6 +196,11 @@ class NextPrayerCard extends StatelessWidget {
                             ),
                           ),
                         ),
+                        Icon(
+                          Icons.arrow_forward_ios_rounded,
+                          color: Colors.white.withOpacity(0.85),
+                          size: 14.sp,
+                        ),
                       ],
                     ),
                   ),
@@ -196,6 +209,8 @@ class NextPrayerCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
+        ),
       ),
     );
   }

@@ -13,6 +13,8 @@ class HomeState extends BaseState {
     this.nextSalahTime = '',
     this.currentTimeAndNextSalahTimeDifference = '',
     this.doYouPrayTheLastSalah = '',
+    this.lastSalahKey = '',
+    this.isLastSalahYesterday = false,
     this.thePercentageBetweenCurrentTimeAndNextSalahTime = '',
     this.currentDate = '',
     this.randomAya = '',
@@ -24,6 +26,8 @@ class HomeState extends BaseState {
   final String nextSalahTime;
   final String currentTimeAndNextSalahTimeDifference;
   final String doYouPrayTheLastSalah;
+  final String lastSalahKey;
+  final bool isLastSalahYesterday;
   final String thePercentageBetweenCurrentTimeAndNextSalahTime;
   final String currentDate;
   final String randomAya;
@@ -40,6 +44,8 @@ class HomeState extends BaseState {
     String? nextSalahTime,
     String? currentTimeAndNextSalahTimeDifference,
     String? doYouPrayTheLastSalah,
+    String? lastSalahKey,
+    bool? isLastSalahYesterday,
     String? thePercentageBetweenCurrentTimeAndNextSalahTime,
     String? currentDate,
     String? randomAya,
@@ -58,6 +64,8 @@ class HomeState extends BaseState {
           this.currentTimeAndNextSalahTimeDifference,
       doYouPrayTheLastSalah:
           doYouPrayTheLastSalah ?? this.doYouPrayTheLastSalah,
+      lastSalahKey: lastSalahKey ?? this.lastSalahKey,
+      isLastSalahYesterday: isLastSalahYesterday ?? this.isLastSalahYesterday,
       thePercentageBetweenCurrentTimeAndNextSalahTime:
           thePercentageBetweenCurrentTimeAndNextSalahTime ??
           this.thePercentageBetweenCurrentTimeAndNextSalahTime,
@@ -75,6 +83,8 @@ class HomeState extends BaseState {
     nextSalahTime,
     currentTimeAndNextSalahTimeDifference,
     doYouPrayTheLastSalah,
+    lastSalahKey,
+    isLastSalahYesterday,
     thePercentageBetweenCurrentTimeAndNextSalahTime,
     currentDate,
     randomAya,

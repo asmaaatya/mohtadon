@@ -97,36 +97,45 @@ class HomeCubit extends BaseCubit<HomeState> {
     String nextName = '';
     DateTime? nextTime;
     String lastPrayerName = '';
+    String lastPrayerKey = '';
+    bool isLastYesterday = false;
     DateTime? lastTime;
 
     if (now.isBefore(fajr)) {
       nextName = 'الفجر';
       nextTime = fajr;
       lastPrayerName = 'العشاء';
+      lastPrayerKey = 'isha';
+      isLastYesterday = true;
     } else if (now.isBefore(dhuhr)) {
       nextName = 'الظهر';
       nextTime = dhuhr;
       lastPrayerName = 'الفجر';
+      lastPrayerKey = 'fajr';
       lastTime = fajr;
     } else if (now.isBefore(asr)) {
       nextName = 'العصر';
       nextTime = asr;
       lastPrayerName = 'الظهر';
+      lastPrayerKey = 'dhuhr';
       lastTime = dhuhr;
     } else if (now.isBefore(maghrib)) {
       nextName = 'المغرب';
       nextTime = maghrib;
       lastPrayerName = 'العصر';
+      lastPrayerKey = 'asr';
       lastTime = asr;
     } else if (now.isBefore(isha)) {
       nextName = 'العشاء';
       nextTime = isha;
       lastPrayerName = 'المغرب';
+      lastPrayerKey = 'maghrib';
       lastTime = maghrib;
     } else {
       nextName = 'الفجر';
       nextTime = fajr.add(const Duration(days: 1)); // tomorrow's fajr
       lastPrayerName = 'العشاء';
+      lastPrayerKey = 'isha';
       lastTime = isha;
     }
 
@@ -157,6 +166,8 @@ class HomeCubit extends BaseCubit<HomeState> {
         currentTimeAndNextSalahTimeDifference: remainingStr,
         thePercentageBetweenCurrentTimeAndNextSalahTime: percentage.toString(),
         doYouPrayTheLastSalah: 'هل صليت $lastPrayerName؟',
+        lastSalahKey: lastPrayerKey,
+        isLastSalahYesterday: isLastYesterday,
         currentDate: currentDateStr,
       ),
     );

@@ -244,9 +244,20 @@ class PrayerTrackerScreen extends StatelessWidget {
                         return Padding(
                           padding: EdgeInsets.only(bottom: 10.h),
                           child: InkWell(
-                            onTap: salah.isEditable
-                                ? () => cubit.togglePrayer(salah.key)
-                                : null,
+                            onTap: () {
+                              if (salah.isEditable) {
+                                cubit.togglePrayer(salah.key);
+                              } else {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      'لم يدخل وقت صلاة ${salah.arabicName} بعد (موعدها ${salah.time})',
+                                    ),
+                                    duration: const Duration(seconds: 2),
+                                  ),
+                                );
+                              }
+                            },
                             borderRadius: BorderRadius.circular(16.r),
                             child: Container(
                               padding: EdgeInsets.symmetric(
@@ -269,7 +280,10 @@ class PrayerTrackerScreen extends StatelessWidget {
                                   Icon(
                                     salah.isPerformed
                                         ? Icons.check_circle_rounded
-                                        : Icons.radio_button_unchecked_rounded,
+                                        : (salah.isEditable
+                                              ? Icons
+                                                    .radio_button_unchecked_rounded
+                                              : Icons.schedule_rounded),
                                     color: salah.isPerformed
                                         ? Colors.green
                                         : (salah.isEditable
@@ -279,12 +293,29 @@ class PrayerTrackerScreen extends StatelessWidget {
                                   ),
                                   SizedBox(width: 14.w),
                                   Expanded(
-                                    child: Text(
-                                      'صلاة ${salah.arabicName}',
-                                      style: TextStyle(
-                                        fontSize: 16.sp,
-                                        fontWeight: FontWeight.bold,
-                                      ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          'صلاة ${salah.arabicName}',
+                                          style: TextStyle(
+                                            fontSize: 16.sp,
+                                            fontWeight: FontWeight.bold,
+                                            color: salah.isEditable
+                                                ? null
+                                                : Colors.grey.shade600,
+                                          ),
+                                        ),
+                                        if (!salah.isEditable)
+                                          Text(
+                                            'لم يحن وقتها بعد',
+                                            style: TextStyle(
+                                              fontSize: 11.sp,
+                                              color: Colors.grey.shade500,
+                                            ),
+                                          ),
+                                      ],
                                     ),
                                   ),
                                   Container(

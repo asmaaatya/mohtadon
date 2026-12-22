@@ -78,6 +78,27 @@ class PrayerTrackerCubit extends Cubit<PrayerTrackerState> {
   static DateTime _stripTime(DateTime dt) =>
       DateTime(dt.year, dt.month, dt.day);
 
+  /// A prayer can only be marked as performed once its time has arrived/passed.
+  static bool canMarkPrayer({
+    required DateTime selectedDate,
+    required String rawPrayerTime,
+    DateTime? now,
+  }) {
+    final current = now ?? DateTime.now();
+    final today = _stripTime(current);
+    final cleanDate = _stripTime(selectedDate);
+
+    if (cleanDate.isBefore(today)) return true;
+    if (cleanDate.isAfter(today)) return false;
+
+    final prayerDateTime = AppConstants.parsePrayerTime(
+      rawPrayerTime,
+      cleanDate,
+    );
+    if (prayerDateTime == null) return false;
+    return !current.isBefore(prayerDateTime);
+  }
+
   static List<DateTime> _buildWeekDays(DateTime anchor) {
     // Sunday = 0 .. Saturday = 6 (DateTime.sunday == 7 -> offset 0)
     final daysFromSunday = anchor.weekday % 7;
@@ -104,8 +125,8 @@ class PrayerTrackerCubit extends Cubit<PrayerTrackerState> {
 
   Future<void> selectDate(DateTime date) async {
     final cleanDate = _stripTime(date);
-    final today = _stripTime(DateTime.now());
-    final isEditable = !cleanDate.isAfter(today);
+    final now = DateTime.now();
+    final today = _stripTime(now);
 
     emit(
       state.copyWith(
@@ -148,35 +169,55 @@ class PrayerTrackerCubit extends Cubit<PrayerTrackerState> {
           arabicName: 'الفجر',
           time: formatTime(timings.fajr),
           isPerformed: prefs.getBool('prayer_${dateKey}_fajr') ?? false,
-          isEditable: isEditable,
+          isEditable: canMarkPrayer(
+            selectedDate: cleanDate,
+            rawPrayerTime: timings.fajr,
+            now: now,
+          ),
         ),
         SalahItemModel(
           key: 'dhuhr',
           arabicName: 'الظهر',
           time: formatTime(timings.dhuhr),
           isPerformed: prefs.getBool('prayer_${dateKey}_dhuhr') ?? false,
-          isEditable: isEditable,
+          isEditable: canMarkPrayer(
+            selectedDate: cleanDate,
+            rawPrayerTime: timings.dhuhr,
+            now: now,
+          ),
         ),
         SalahItemModel(
           key: 'asr',
           arabicName: 'العصر',
           time: formatTime(timings.asr),
           isPerformed: prefs.getBool('prayer_${dateKey}_asr') ?? false,
-          isEditable: isEditable,
+          isEditable: canMarkPrayer(
+            selectedDate: cleanDate,
+            rawPrayerTime: timings.asr,
+            now: now,
+          ),
         ),
         SalahItemModel(
           key: 'maghrib',
           arabicName: 'المغرب',
           time: formatTime(timings.maghrib),
           isPerformed: prefs.getBool('prayer_${dateKey}_maghrib') ?? false,
-          isEditable: isEditable,
+          isEditable: canMarkPrayer(
+            selectedDate: cleanDate,
+            rawPrayerTime: timings.maghrib,
+            now: now,
+          ),
         ),
         SalahItemModel(
           key: 'isha',
           arabicName: 'العشاء',
           time: formatTime(timings.isha),
           isPerformed: prefs.getBool('prayer_${dateKey}_isha') ?? false,
-          isEditable: isEditable,
+          isEditable: canMarkPrayer(
+            selectedDate: cleanDate,
+            rawPrayerTime: timings.isha,
+            now: now,
+          ),
         ),
       ];
 

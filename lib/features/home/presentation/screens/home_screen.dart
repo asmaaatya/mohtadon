@@ -94,16 +94,41 @@ class HomeScreen extends BaseView<HomeCubit, HomeState> {
                     },
                   ),
 
-                  // 2. Next Prayer Card
+                  // 2. Next Prayer Card (tap opens Prayer Tracker; hides "هل صليت...؟" once marked)
                   if (state.nextSalahName.isNotEmpty)
-                    NextPrayerCard(
-                      nextSalahName: state.nextSalahName,
-                      nextSalahTime: state.nextSalahTime,
-                      currentTimeAndNextSalahTimeDifference:
-                          state.currentTimeAndNextSalahTimeDifference,
-                      percentageBetweenCurrentTimeAndNextSalahTime:
-                          state.thePercentageBetweenCurrentTimeAndNextSalahTime,
-                      doYouPrayTheLastSalah: state.doYouPrayTheLastSalah,
+                    ValueListenableBuilder<DailyHabitsState>(
+                      valueListenable: di<DailyHabitsService>().state,
+                      builder: (context, habitsState, _) {
+                        final lastPrayerMarked = state.isLastSalahYesterday
+                            ? habitsState.yesterdayIshaPerformed
+                            : habitsState.todayPerformedPrayers.contains(
+                                state.lastSalahKey,
+                              );
+                        return NextPrayerCard(
+                          nextSalahName: state.nextSalahName,
+                          nextSalahTime: state.nextSalahTime,
+                          currentTimeAndNextSalahTimeDifference:
+                              state.currentTimeAndNextSalahTimeDifference,
+                          percentageBetweenCurrentTimeAndNextSalahTime: state
+                              .thePercentageBetweenCurrentTimeAndNextSalahTime,
+                          doYouPrayTheLastSalah: lastPrayerMarked
+                              ? ''
+                              : state.doYouPrayTheLastSalah,
+                          onTap: () {
+                            if (onSwitchTab != null) {
+                              onSwitchTab!(0);
+                            } else {
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const PrayerTrackerScreen(
+                                    showBackButton: true,
+                                  ),
+                                ),
+                              );
+                            }
+                          },
+                        );
+                      },
                     ),
                   SizedBox(height: 18.h),
 
