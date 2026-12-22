@@ -92,12 +92,12 @@ class DailyHabitsState extends Equatable {
       fridaySalawatCount: fridaySalawatCount ?? this.fridaySalawatCount,
       todayPrayersDone: todayPrayersDone ?? this.todayPrayersDone,
       todayPerformedPrayers:
-          todayPerformedPrayers ?? this.todayPerformedPrayers,
+      todayPerformedPrayers ?? this.todayPerformedPrayers,
       yesterdayIshaPerformed:
-          yesterdayIshaPerformed ?? this.yesterdayIshaPerformed,
+      yesterdayIshaPerformed ?? this.yesterdayIshaPerformed,
       feedbackMode: feedbackMode ?? this.feedbackMode,
       azkarRemindersEnabled:
-          azkarRemindersEnabled ?? this.azkarRemindersEnabled,
+      azkarRemindersEnabled ?? this.azkarRemindersEnabled,
     );
   }
 
