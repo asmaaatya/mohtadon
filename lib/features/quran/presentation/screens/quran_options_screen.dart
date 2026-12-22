@@ -3,9 +3,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:mohtadon/core/theme/app_color_manager.dart';
 import 'package:mohtadon/features/quran/presentation/controllers/quran_cubit.dart';
+import 'package:mohtadon/features/quran/presentation/screens/khatma_screen.dart';
 import 'package:mohtadon/features/quran/presentation/screens/quran_mushaf_screen.dart';
 import 'package:mohtadon/features/quran/presentation/screens/quran_search_screen.dart';
 import 'package:mohtadon/features/quran/presentation/screens/quran_tabs_screen.dart';
+import 'package:mohtadon/features/quran/presentation/widgets/daily_wird_card.dart';
 import 'package:mohtadon/features/tafseer/tafseer.dart';
 
 class QuranOptionsScreen extends StatelessWidget {
@@ -123,7 +125,23 @@ class QuranOptionsScreen extends StatelessWidget {
                         ),
                       ),
                     ),
-                    SizedBox(height: 20.h),
+                    SizedBox(height: 16.h),
+                    const DailyWirdCard(),
+                    SizedBox(height: 16.h),
+                    _OptionCard(
+                      title: 'الورد اليومي والختمة',
+                      subtitle: 'تخطيط الختمة، متابعة السلسلة اليومية والتذكير',
+                      icon: Icons.track_changes_rounded,
+                      color: AppColorManager.hadithAccent,
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const KhatmaScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                    SizedBox(height: 14.h),
                     _OptionCard(
                       title: 'المصحف الشريف',
                       subtitle: 'تصفح السور (114 سورة) والصفحات المحفوظة',

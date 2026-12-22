@@ -4,7 +4,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:mohtadon/core/constants/app_constants.dart';
 import 'package:mohtadon/core/services/azan_notification_service.dart';
+import 'package:mohtadon/core/services/daily_habits_service.dart';
 import 'package:mohtadon/core/services/location_service.dart';
+import 'package:mohtadon/core/services/services_locator.dart';
 import 'package:mohtadon/features/home/domain/use_cases/get_day_prayer_times_use_case.dart';
 import 'package:mohtadon/features/prayer_tracker/data/models/salah_item_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -214,6 +216,9 @@ class PrayerTrackerCubit extends Cubit<PrayerTrackerState> {
         performedCount: updated.where((p) => p.isPerformed).length,
       ),
     );
+    if (di.isRegistered<DailyHabitsService>()) {
+      await di<DailyHabitsService>().refreshTodayPrayersCount();
+    }
   }
 
   Future<void> toggleAzanNotifications(bool enabled) async {
@@ -222,5 +227,12 @@ class PrayerTrackerCubit extends Cubit<PrayerTrackerState> {
       await AzanNotificationService.scheduleDailyPrayers(_todayTimings!);
     }
     emit(state.copyWith(azanEnabled: enabled));
+  }
+
+  Future<void> rescheduleAzan() async {
+    if (_todayTimings != null) {
+      await AzanNotificationService.scheduleDailyPrayers(_todayTimings!);
+    }
+    await selectDate(state.selectedDate);
   }
 }

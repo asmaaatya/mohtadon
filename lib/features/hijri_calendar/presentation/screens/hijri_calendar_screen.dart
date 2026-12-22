@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:hijri/hijri_calendar.dart';
 import 'package:intl/intl.dart' hide TextDirection;
+import 'package:mohtadon/core/services/seasonal_tools_service.dart';
+import 'package:mohtadon/core/services/services_locator.dart';
+import 'package:mohtadon/core/theme/app_color_manager.dart';
 
 class HijriCalendarScreen extends StatefulWidget {
   const HijriCalendarScreen({super.key});
@@ -41,6 +44,8 @@ class _HijriCalendarScreenState extends State<HijriCalendarScreen> {
   late int _displayMonth;
   late int _selectedDay;
 
+  DateTime _converterGregorian = DateTime.now();
+
   @override
   void initState() {
     super.initState();
@@ -76,19 +81,38 @@ class _HijriCalendarScreenState extends State<HijriCalendarScreen> {
       _displayYear = _todayHijri.hYear;
       _displayMonth = _todayHijri.hMonth;
       _selectedDay = _todayHijri.hDay;
+      _converterGregorian = DateTime.now();
     });
+  }
+
+  Future<void> _pickGregorianToConvert() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _converterGregorian,
+      firstDate: DateTime(1940),
+      lastDate: DateTime(2075),
+    );
+    if (picked != null && mounted) {
+      final h = HijriCalendar.fromDate(picked);
+      setState(() {
+        _converterGregorian = picked;
+        _displayYear = h.hYear;
+        _displayMonth = h.hMonth;
+        _selectedDay = h.hDay;
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).primaryColor;
+    final seasonal = di<SeasonalToolsService>();
     final daysInMonth = _todayHijri.getDaysInMonth(_displayYear, _displayMonth);
     final firstDayGregorian = _todayHijri.hijriToGregorian(
       _displayYear,
       _displayMonth,
       1,
     );
-    // Sunday = 0 .. Saturday = 6
     final leadingBlanks = firstDayGregorian.weekday % 7;
 
     final selectedGregorian = _todayHijri.hijriToGregorian(
@@ -98,12 +122,14 @@ class _HijriCalendarScreenState extends State<HijriCalendarScreen> {
     );
 
     final monthName = _hijriMonthNames[_displayMonth - 1];
+    final convertedHijri = HijriCalendar.fromDate(_converterGregorian);
+    final daysToRamadan = SeasonalToolsService.daysUntilRamadan(DateTime.now());
 
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('التقويم الهجري'),
+          title: const Text('التقويم الهجري والمواسم'),
           actions: [
             TextButton(
               onPressed: _goToToday,
@@ -121,8 +147,11 @@ class _HijriCalendarScreenState extends State<HijriCalendarScreen> {
               Container(
                 padding: EdgeInsets.all(20.w),
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [primary, primary.withOpacity(0.82)],
+                  gradient: const LinearGradient(
+                    colors: [
+                      AppColorManager.primary,
+                      AppColorManager.primaryDark,
+                    ],
                     begin: AlignmentDirectional.topStart,
                     end: AlignmentDirectional.bottomEnd,
                   ),
@@ -146,10 +175,31 @@ class _HijriCalendarScreenState extends State<HijriCalendarScreen> {
                         fontSize: 14.sp,
                       ),
                     ),
+                    if (_selectedDay >= 13 && _selectedDay <= 15) ...[
+                      SizedBox(height: 8.h),
+                      Container(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 12.w,
+                          vertical: 4.h,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.2),
+                          borderRadius: BorderRadius.circular(12.r),
+                        ),
+                        child: Text(
+                          'من الأيام البيض المباركة ☾',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 12.sp,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
-              SizedBox(height: 20.h),
+              SizedBox(height: 18.h),
 
               // Month Navigator
               Row(
@@ -172,7 +222,7 @@ class _HijriCalendarScreenState extends State<HijriCalendarScreen> {
                   ),
                 ],
               ),
-              SizedBox(height: 10.h),
+              SizedBox(height: 8.h),
 
               // Weekday Header Row
               Row(
@@ -195,7 +245,7 @@ class _HijriCalendarScreenState extends State<HijriCalendarScreen> {
               ),
               SizedBox(height: 10.h),
 
-              // Month Grid
+              // Month Grid with White Days Highlight
               GridView.builder(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
@@ -215,6 +265,7 @@ class _HijriCalendarScreenState extends State<HijriCalendarScreen> {
                       _displayMonth == _todayHijri.hMonth &&
                       dayNum == _todayHijri.hDay;
                   final isSelected = dayNum == _selectedDay;
+                  final isWhite = dayNum >= 13 && dayNum <= 15;
 
                   return InkWell(
                     onTap: () => setState(() => _selectedDay = dayNum),
@@ -225,29 +276,218 @@ class _HijriCalendarScreenState extends State<HijriCalendarScreen> {
                         color: isSelected
                             ? primary
                             : (isToday
-                                  ? primary.withOpacity(0.15)
-                                  : Theme.of(context).cardColor),
+                                  ? primary.withOpacity(0.16)
+                                  : (isWhite
+                                        ? AppColorManager.duaaAccent
+                                              .withOpacity(0.12)
+                                        : Theme.of(context).cardColor)),
                         borderRadius: BorderRadius.circular(12.r),
                         border: Border.all(
                           color: isSelected || isToday
                               ? primary
-                              : Colors.grey.withOpacity(0.18),
+                              : (isWhite
+                                    ? AppColorManager.duaaAccent.withOpacity(
+                                        0.5,
+                                      )
+                                    : Colors.grey.withOpacity(0.18)),
                         ),
                       ),
-                      child: Text(
-                        '$dayNum',
-                        style: TextStyle(
-                          fontWeight: isSelected || isToday
-                              ? FontWeight.bold
-                              : FontWeight.normal,
-                          color: isSelected ? Colors.white : null,
-                          fontSize: 14.sp,
-                        ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            '$dayNum',
+                            style: TextStyle(
+                              fontWeight: isSelected || isToday || isWhite
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
+                              color: isSelected ? Colors.white : null,
+                              fontSize: 13.sp,
+                            ),
+                          ),
+                          if (isWhite)
+                            Container(
+                              width: 4.w,
+                              height: 4.w,
+                              margin: EdgeInsets.only(top: 2.h),
+                              decoration: BoxDecoration(
+                                color: isSelected
+                                    ? Colors.white
+                                    : AppColorManager.duaaAccent,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                   );
                 },
               ),
+              SizedBox(height: 8.h),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 8.w,
+                    height: 8.w,
+                    decoration: const BoxDecoration(
+                      color: AppColorManager.duaaAccent,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  SizedBox(width: 6.w),
+                  Text(
+                    'الأيام البيض (13 • 14 • 15 هـ)',
+                    style: TextStyle(
+                      fontSize: 11.sp,
+                      color: Colors.grey.shade600,
+                    ),
+                  ),
+                ],
+              ),
+              SizedBox(height: 22.h),
+
+              // Date Converter Card (Gregorian <-> Hijri)
+              Text(
+                'محوّل التاريخ (ميلادي ⇄ هجري)',
+                style: TextStyle(fontSize: 15.sp, fontWeight: FontWeight.bold),
+              ),
+              SizedBox(height: 10.h),
+              Container(
+                padding: EdgeInsets.all(16.w),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).cardColor,
+                  borderRadius: BorderRadius.circular(16.r),
+                  border: Border.all(color: primary.withOpacity(0.18)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'التاريخ الميلادي',
+                              style: TextStyle(
+                                fontSize: 11.sp,
+                                color: Colors.grey.shade600,
+                              ),
+                            ),
+                            Text(
+                              DateFormat(
+                                'd MMMM y م',
+                                'ar',
+                              ).format(_converterGregorian),
+                              style: TextStyle(
+                                fontSize: 14.sp,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ],
+                        ),
+                        Icon(Icons.swap_horiz_rounded, color: primary),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text(
+                              'التاريخ الهجري',
+                              style: TextStyle(
+                                fontSize: 11.sp,
+                                color: Colors.grey.shade600,
+                              ),
+                            ),
+                            Text(
+                              '${convertedHijri.hDay} ${_hijriMonthNames[convertedHijri.hMonth - 1]} ${convertedHijri.hYear} هـ',
+                              style: TextStyle(
+                                fontSize: 14.sp,
+                                fontWeight: FontWeight.bold,
+                                color: primary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                    SizedBox(height: 12.h),
+                    OutlinedButton.icon(
+                      onPressed: _pickGregorianToConvert,
+                      icon: const Icon(Icons.date_range_rounded),
+                      label: const Text('اختر تاريخاً ميلادياً للتحويل'),
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(height: 22.h),
+
+              // Seasonal Tools & Fasting Reminders (Opt-in)
+              Text(
+                'الأدوات الموسمية وتنبيهات الصيام (اختياري)',
+                style: TextStyle(fontSize: 15.sp, fontWeight: FontWeight.bold),
+              ),
+              SizedBox(height: 10.h),
+              ValueListenableBuilder<SeasonalToolsState>(
+                valueListenable: seasonal.state,
+                builder: (context, sState, _) {
+                  return Card(
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16.r),
+                      side: BorderSide(color: primary.withOpacity(0.18)),
+                    ),
+                    child: Column(
+                      children: [
+                        SwitchListTile(
+                          title: const Text('تنبيه صيام الإثنين والخميس'),
+                          subtitle: const Text(
+                            'تذكير لطيف مساء الأحد والأربعاء الساعة 8 م',
+                          ),
+                          secondary: Icon(
+                            Icons.calendar_today_rounded,
+                            color: primary,
+                          ),
+                          value: sState.mondayThursdayEnabled,
+                          activeThumbColor: primary,
+                          onChanged: seasonal.setMondayThursdayEnabled,
+                        ),
+                        const Divider(height: 1),
+                        SwitchListTile(
+                          title: const Text('تنبيه الأيام البيض (13-14-15 هـ)'),
+                          subtitle: const Text(
+                            'تذكير ليلة الثالث عشر من كل شهر هجري',
+                          ),
+                          secondary: const Icon(
+                            Icons.nights_stay_outlined,
+                            color: AppColorManager.duaaAccent,
+                          ),
+                          value: sState.whiteDaysEnabled,
+                          activeThumbColor: primary,
+                          onChanged: seasonal.setWhiteDaysEnabled,
+                        ),
+                        const Divider(height: 1),
+                        SwitchListTile(
+                          title: const Text('وضع رمضان والعشر الأواخر'),
+                          subtitle: Text(
+                            daysToRamadan == 0
+                                ? 'نحن في شهر رمضان المبارك — يعرض السحور والإفطار ودعاء ليلة القدر على الرئيسية'
+                                : 'متبقي على رمضان $daysToRamadan يوماً — فعّله لإظهار كارت الاستعداد والعد التنازلي على الرئيسية',
+                          ),
+                          secondary: const Icon(
+                            Icons.auto_awesome_rounded,
+                            color: AppColorManager.hadithAccent,
+                          ),
+                          value: sState.ramadanModeEnabled,
+                          activeThumbColor: primary,
+                          onChanged: seasonal.setRamadanModeEnabled,
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+              SizedBox(height: 16.h),
             ],
           ),
         ),

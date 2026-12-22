@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mohtadon/core/constants/app_constants.dart';
+import 'package:mohtadon/core/services/daily_habits_service.dart';
+import 'package:mohtadon/core/services/services_locator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class SebhaScreen extends StatefulWidget {
@@ -51,7 +53,7 @@ class _SebhaScreenState extends State<SebhaScreen> {
   }
 
   void _increment() {
-    HapticFeedback.lightImpact();
+    unawaited(di<DailyHabitsService>().playTapFeedback());
     setState(() {
       _counter++;
       _totalCounter++;
@@ -60,6 +62,15 @@ class _SebhaScreenState extends State<SebhaScreen> {
       }
     });
     unawaited(_saveCounts());
+  }
+
+  IconData _feedbackIcon(TapFeedbackMode mode) {
+    return switch (mode) {
+      TapFeedbackMode.haptic => Icons.vibration_rounded,
+      TapFeedbackMode.sound => Icons.volume_up_rounded,
+      TapFeedbackMode.both => Icons.notifications_active_rounded,
+      TapFeedbackMode.silent => Icons.volume_off_rounded,
+    };
   }
 
   void _resetCurrent() {
@@ -91,6 +102,32 @@ class _SebhaScreenState extends State<SebhaScreen> {
         appBar: AppBar(
           title: const Text('السبحة الإلكترونية'),
           actions: [
+            ValueListenableBuilder<DailyHabitsState>(
+              valueListenable: di<DailyHabitsService>().state,
+              builder: (context, habitsState, _) {
+                final label = DailyHabitsService.feedbackModeLabel(
+                  habitsState.feedbackMode,
+                );
+                return IconButton(
+                  tooltip: 'نمط العداد: $label',
+                  icon: Icon(_feedbackIcon(habitsState.feedbackMode)),
+                  onPressed: () async {
+                    final habits = di<DailyHabitsService>();
+                    await habits.cycleFeedbackMode();
+                    if (!context.mounted) return;
+                    final nextLabel = DailyHabitsService.feedbackModeLabel(
+                      habits.state.value.feedbackMode,
+                    );
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('نمط السبحة: $nextLabel'),
+                        duration: const Duration(seconds: 1),
+                      ),
+                    );
+                  },
+                );
+              },
+            ),
             PopupMenuButton<int>(
               tooltip: 'الهدف',
               icon: const Icon(Icons.flag_outlined),

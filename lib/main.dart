@@ -10,6 +10,12 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('ar', null);
   ServicesLocator().init();
+  await di<KhatmaService>().init();
+  await di<DailyHabitsService>().init();
+  await di<AyahNotesService>().init();
+  await di<OfflineAudioService>().init();
+  await di<PrayerSettingsService>().init();
+  await di<SeasonalToolsService>().init();
   await HomeWidgetService.init();
   await AzanNotificationService.init();
   await EssamConfig.init(

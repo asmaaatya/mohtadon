@@ -1,32 +1,49 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mohtadon/core/constants/app_constants.dart';
+import 'package:mohtadon/core/services/ayah_notes_service.dart';
+import 'package:mohtadon/core/services/khatma_service.dart';
 import 'package:mohtadon/core/services/quran_database_service.dart';
 import 'package:mohtadon/core/services/services_locator.dart';
+import 'package:mohtadon/core/theme/app_color_manager.dart';
+import 'package:mohtadon/features/quran/data/models/khatma_plan_model.dart';
 import 'package:mohtadon/features/quran/data/models/quran_models.dart';
 import 'package:mohtadon/features/quran/presentation/controllers/quran_cubit.dart';
+import 'package:mohtadon/features/quran/presentation/screens/khatma_screen.dart';
 import 'package:mohtadon/features/quran/presentation/screens/quran_search_screen.dart';
+import 'package:mohtadon/features/quran/presentation/widgets/ayah_inspector_sheet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class QuranMushafScreen extends StatefulWidget {
-  const QuranMushafScreen({super.key, this.initialPage = 1});
+  const QuranMushafScreen({
+    super.key,
+    this.initialPage = 1,
+    this.isWirdMode = false,
+  });
 
   final int initialPage;
+  final bool isWirdMode;
 
   @override
   State<QuranMushafScreen> createState() => _QuranMushafScreenState();
 }
 
 class _QuranMushafScreenState extends State<QuranMushafScreen> {
+  static const String _khatmDuaa =
+      'اللَّهُمَّ ارْحَمْنِي بِالقُرْآنِ وَاجْعَلْهُ لِي إِمَاماً وَنُوراً وَهُدًى وَرَحْمَةً، اللَّهُمَّ ذَكِّرْنِي مِنْهُ مَا نُسِّيتُ وَعَلِّمْنِي مِنْهُ مَا جَهِلْتُ وَارْزُقْنِي تِلاَوَتَهُ آنَاءَ اللَّيْلِ وَأَطْرَافَ النَّهَارِ وَاجْعَلْهُ لِي حُجَّةً يَا رَبَّ العَالَمِينَ.';
+
   late final PageController _pageController;
   late int _currentPage;
   double _fontSize = 24;
   bool _isSaved = false;
   QuranPageMeta? _currentMeta;
   final Map<int, List<QuranAyaModel>> _pageCache = {};
+  final List<TapGestureRecognizer> _recognizers = [];
 
   @override
   void initState() {
@@ -34,13 +51,27 @@ class _QuranMushafScreenState extends State<QuranMushafScreen> {
     _currentPage = widget.initialPage.clamp(1, AppConstants.totalQuranPages);
     _pageController = PageController(initialPage: _currentPage - 1);
     unawaited(_loadPreferences());
-    unawaited(_onPageUpdated(_currentPage));
+    unawaited(_onPageUpdated(_currentPage, fromSwipe: false));
   }
 
   @override
   void dispose() {
+    for (final r in _recognizers) {
+      r.dispose();
+    }
+    _recognizers.clear();
     _pageController.dispose();
     super.dispose();
+  }
+
+  void _openAyahInspector(QuranAyaModel aya) {
+    unawaited(HapticFeedback.selectionClick());
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => AyahInspectorSheet(aya: aya),
+    );
   }
 
   Future<void> _loadPreferences() async {
@@ -51,8 +82,20 @@ class _QuranMushafScreenState extends State<QuranMushafScreen> {
     }
   }
 
-  Future<void> _onPageUpdated(int pageNumber) async {
+  Future<void> _onPageUpdated(int pageNumber, {required bool fromSwipe}) async {
+    final previousPage = _currentPage;
     unawaited(QuranCubit.saveLastReadPage(pageNumber));
+
+    // When advancing forward through the Mushaf with an active Khatma plan,
+    // automatically count the page the user just finished reading.
+    if (fromSwipe && pageNumber == previousPage + 1) {
+      final khatma = di<KhatmaService>();
+      if (khatma.plan.value.isActive) {
+        final result = await khatma.markPageRead(previousPage);
+        _handleWirdResult(result, khatma.plan.value);
+      }
+    }
+
     final db = di<QuranDatabaseService>();
     final meta = await db.getPageMeta(pageNumber);
     final saved = await QuranCubit.isPageSaved(pageNumber);
@@ -62,6 +105,64 @@ class _QuranMushafScreenState extends State<QuranMushafScreen> {
       _currentMeta = meta;
       _isSaved = saved;
     });
+  }
+
+  Future<void> _markCurrentPageRead() async {
+    final khatma = di<KhatmaService>();
+    if (!khatma.plan.value.isActive) return;
+    unawaited(HapticFeedback.lightImpact());
+    final result = await khatma.markPageRead(_currentPage);
+    _handleWirdResult(result, khatma.plan.value);
+  }
+
+  void _handleWirdResult(WirdMarkResult result, KhatmaPlanModel updatedPlan) {
+    if (!mounted) return;
+    if (result.justCompletedKhatma) {
+      unawaited(HapticFeedback.heavyImpact());
+      showDialog<void>(
+        context: context,
+        builder: (ctx) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            title: const Text('ما شاء الله! أتممت ختم القرآن الكريم'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    'تقبّل الله منك وجعله شفيعاً لك. اقرأ دعاء ختم القرآن:',
+                  ),
+                  SizedBox(height: 12.h),
+                  Text(
+                    _khatmDuaa,
+                    textAlign: TextAlign.justify,
+                    style: GoogleFonts.amiri(fontSize: 20.sp, height: 1.8),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('آمين'),
+              ),
+            ],
+          ),
+        ),
+      );
+    } else if (result.justCompletedTodayWird) {
+      unawaited(HapticFeedback.mediumImpact());
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: AppColorManager.success,
+          content: Text(
+            'ما شاء الله! أتممت وردك اليومي (${updatedPlan.dailyPagesTarget} صفحة) • السلسلة: ${updatedPlan.streakDays} يوم',
+          ),
+          duration: const Duration(seconds: 3),
+        ),
+      );
+    }
   }
 
   Future<List<QuranAyaModel>> _getPageAyat(int pageNumber) async {
@@ -198,7 +299,10 @@ class _QuranMushafScreenState extends State<QuranMushafScreen> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primary = Theme.of(context).primaryColor;
-    final pageBg = isDark ? const Color(0xFF14181A) : const Color(0xFFFDF8EE);
+    final pageBg = isDark
+        ? AppColorManager.mushafDarkPaper
+        : AppColorManager.mushafLightPaper;
+    final khatmaService = di<KhatmaService>();
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -254,34 +358,150 @@ class _QuranMushafScreenState extends State<QuranMushafScreen> {
             ),
           ],
         ),
-        body: PageView.builder(
-          controller: _pageController,
-          itemCount: AppConstants.totalQuranPages,
-          onPageChanged: (index) => _onPageUpdated(index + 1),
-          itemBuilder: (context, index) {
-            final pageNum = index + 1;
-            return FutureBuilder<List<QuranAyaModel>>(
-              future: _getPageAyat(pageNum),
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting &&
-                    !_pageCache.containsKey(pageNum)) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                final ayat = snapshot.data ?? const [];
-                if (ayat.isEmpty) {
-                  return const Center(child: Text('تعذر تحميل الصفحة'));
-                }
+        body: Column(
+          children: [
+            // Live Daily Wird Banner when a Khatma plan is active
+            ValueListenableBuilder<KhatmaPlanModel>(
+              valueListenable: khatmaService.plan,
+              builder: (context, plan, _) {
+                if (!plan.isActive) return const SizedBox.shrink();
+                final accent = plan.isTodayWirdCompleted
+                    ? AppColorManager.success
+                    : primary;
+                final pageAlreadyReadToday = plan.todayPagesRead.contains(
+                  _currentPage,
+                );
 
-                return _buildMushafPage(
-                  context: context,
-                  pageNum: pageNum,
-                  ayat: ayat,
-                  primary: primary,
-                  isDark: isDark,
+                return InkWell(
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const KhatmaScreen(),
+                      ),
+                    );
+                  },
+                  child: Container(
+                    width: double.infinity,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 14.w,
+                      vertical: 8.h,
+                    ),
+                    decoration: BoxDecoration(
+                      color: accent.withOpacity(isDark ? 0.2 : 0.1),
+                      border: Border(
+                        bottom: BorderSide(color: accent.withOpacity(0.25)),
+                      ),
+                    ),
+                    child: Column(
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              plan.isTodayWirdCompleted
+                                  ? Icons.verified_rounded
+                                  : Icons.auto_stories_rounded,
+                              color: accent,
+                              size: 16.sp,
+                            ),
+                            SizedBox(width: 6.w),
+                            Expanded(
+                              child: Text(
+                                plan.isTodayWirdCompleted
+                                    ? 'أتممت ورد اليوم ✓ (${plan.todayReadCount}/${plan.dailyPagesTarget})'
+                                    : 'ورد اليوم: ${plan.todayReadCount} / ${plan.dailyPagesTarget} صفحة • المتبقي ${plan.todayRemainingPages}',
+                                style: TextStyle(
+                                  fontSize: 12.sp,
+                                  fontWeight: FontWeight.bold,
+                                  color: accent,
+                                ),
+                              ),
+                            ),
+                            InkWell(
+                              onTap: pageAlreadyReadToday
+                                  ? null
+                                  : _markCurrentPageRead,
+                              borderRadius: BorderRadius.circular(14.r),
+                              child: Container(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: 10.w,
+                                  vertical: 4.h,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: pageAlreadyReadToday
+                                      ? AppColorManager.success
+                                      : accent,
+                                  borderRadius: BorderRadius.circular(14.r),
+                                ),
+                                child: Text(
+                                  pageAlreadyReadToday
+                                      ? 'قُرئت ✓'
+                                      : 'تمت الصفحة ✓',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 11.sp,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        SizedBox(height: 6.h),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(6.r),
+                          child: LinearProgressIndicator(
+                            value: plan.todayProgress,
+                            minHeight: 4.h,
+                            backgroundColor: accent.withOpacity(0.18),
+                            color: accent,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 );
               },
-            );
-          },
+            ),
+            Expanded(
+              child: PageView.builder(
+                controller: _pageController,
+                itemCount: AppConstants.totalQuranPages,
+                onPageChanged: (index) =>
+                    _onPageUpdated(index + 1, fromSwipe: true),
+                itemBuilder: (context, index) {
+                  final pageNum = index + 1;
+                  return FutureBuilder<List<QuranAyaModel>>(
+                    future: _getPageAyat(pageNum),
+                    builder: (context, snapshot) {
+                      if (snapshot.connectionState == ConnectionState.waiting &&
+                          !_pageCache.containsKey(pageNum)) {
+                        return const Center(child: CircularProgressIndicator());
+                      }
+                      final ayat = snapshot.data ?? const [];
+                      if (ayat.isEmpty) {
+                        return const Center(child: Text('تعذر تحميل الصفحة'));
+                      }
+
+                      return ValueListenableBuilder<List<AyahNoteModel>>(
+                        valueListenable: di<AyahNotesService>().notes,
+                        builder: (context, notesList, _) {
+                          final noteKeys = notesList.map((n) => n.key).toSet();
+                          return _buildMushafPage(
+                            context: context,
+                            pageNum: pageNum,
+                            ayat: ayat,
+                            primary: primary,
+                            isDark: isDark,
+                            noteKeys: noteKeys,
+                          );
+                        },
+                      );
+                    },
+                  );
+                },
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -293,6 +513,7 @@ class _QuranMushafScreenState extends State<QuranMushafScreen> {
     required List<QuranAyaModel> ayat,
     required Color primary,
     required bool isDark,
+    required Set<String> noteKeys,
   }) {
     final sections = <Widget>[];
     var currentSpans = <InlineSpan>[];
@@ -363,14 +584,31 @@ class _QuranMushafScreenState extends State<QuranMushafScreen> {
       final cleanText = aya.ayaText
           .replaceAll(RegExp(r'[\u0660-\u0669\u06F0-\u06F9]+$'), '')
           .trim();
+      final hasNote = noteKeys.contains('${aya.sora}:${aya.ayaNo}');
+      final recognizer = TapGestureRecognizer()
+        ..onTap = () => _openAyahInspector(aya);
+      _recognizers.add(recognizer);
 
-      currentSpans.add(TextSpan(text: '$cleanText '));
       currentSpans.add(
         TextSpan(
-          text: '﴿${_toArabicDigits(aya.ayaNo)}﴾ ',
+          text: '$cleanText ',
+          recognizer: recognizer,
+          style: hasNote
+              ? TextStyle(
+                  backgroundColor: primary.withOpacity(isDark ? 0.24 : 0.13),
+                )
+              : null,
+        ),
+      );
+      currentSpans.add(
+        TextSpan(
+          text: hasNote
+              ? '﴿${_toArabicDigits(aya.ayaNo)}✦﴾ '
+              : '﴿${_toArabicDigits(aya.ayaNo)}﴾ ',
+          recognizer: recognizer,
           style: GoogleFonts.amiri(
             fontSize: (_fontSize * 0.82).sp,
-            color: primary,
+            color: hasNote ? AppColorManager.accentOrange : primary,
             fontWeight: FontWeight.bold,
           ),
         ),
@@ -395,14 +633,23 @@ class _QuranMushafScreenState extends State<QuranMushafScreen> {
               ),
             ),
           ),
-          SizedBox(height: 8.h),
-          Text(
-            '— ${_toArabicDigits(pageNum)} —',
-            style: GoogleFonts.amiri(
-              fontSize: 15.sp,
-              fontWeight: FontWeight.bold,
-              color: primary,
-            ),
+          SizedBox(height: 6.h),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'اضغط على أي آية للتفسير أو التدوين',
+                style: TextStyle(fontSize: 10.sp, color: Colors.grey.shade600),
+              ),
+              Text(
+                '— ${_toArabicDigits(pageNum)} —',
+                style: GoogleFonts.amiri(
+                  fontSize: 15.sp,
+                  fontWeight: FontWeight.bold,
+                  color: primary,
+                ),
+              ),
+            ],
           ),
         ],
       ),

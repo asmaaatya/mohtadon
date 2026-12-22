@@ -89,17 +89,40 @@ class DuaaDetailsScreen extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: GoogleFonts.amiri(fontSize: 24.sp, height: 2.0),
                 ),
-                if (duaa.reference.isNotEmpty) ...[
-                  SizedBox(height: 20.h),
-                  Text(
-                    duaa.reference,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 13.sp,
-                      color: Colors.grey.shade600,
-                    ),
+                SizedBox(height: 22.h),
+                Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 12.w,
+                    vertical: 8.h,
                   ),
-                ],
+                  decoration: BoxDecoration(
+                    color: primary.withOpacity(0.06),
+                    borderRadius: BorderRadius.circular(10.r),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.menu_book_outlined,
+                        size: 14.sp,
+                        color: primary,
+                      ),
+                      SizedBox(width: 6.w),
+                      Flexible(
+                        child: Text(
+                          duaa.reference.isNotEmpty
+                              ? 'المصدر: ${duaa.reference}'
+                              : 'المصدر: حصن المسلم — من أدعية الكتاب والسنة',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 12.sp,
+                            color: Colors.grey.shade700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),

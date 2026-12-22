@@ -1,9 +1,15 @@
 export 'constants/app_constants.dart';
 export 'services/audio_player_service.dart';
+export 'services/ayah_notes_service.dart';
 export 'services/azan_notification_service.dart';
+export 'services/daily_habits_service.dart';
 export 'services/home_widget_service.dart';
+export 'services/khatma_service.dart';
 export 'services/location_service.dart';
+export 'services/offline_audio_service.dart';
+export 'services/prayer_settings_service.dart';
 export 'services/quran_database_service.dart';
+export 'services/seasonal_tools_service.dart';
 export 'services/services_locator.dart';
 export 'theme/app_color_manager.dart';
 export 'theme/mohtadon_theme.dart';

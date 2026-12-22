@@ -5,9 +5,11 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:mohtadon/features/azkar/azkar.dart';
 import 'package:mohtadon/features/duaa/duaa.dart';
 import 'package:mohtadon/features/hadith/hadith.dart';
+import 'package:mohtadon/features/home/presentation/widgets/today_smart_hub_card.dart';
 import 'package:mohtadon/features/more/more.dart';
 import 'package:mohtadon/features/prayer_tracker/prayer_tracker.dart';
 import 'package:mohtadon/features/qibla/qibla.dart';
+import 'package:mohtadon/features/quran/quran.dart';
 import 'package:mohtadon/features/tafseer/tafseer.dart';
 
 import '../../home.dart';
@@ -34,7 +36,62 @@ class HomeScreen extends BaseView<HomeCubit, HomeState> {
                 children: [
                   // 1. Header (Greeting & Date)
                   _buildHeader(context, state),
-                  SizedBox(height: 24.h),
+                  SizedBox(height: 16.h),
+
+                  // 1b. Travel Mode City-Change Banner (only appears when moved >= 20 km)
+                  ValueListenableBuilder<PrayerSettingsState>(
+                    valueListenable: di<PrayerSettingsService>().state,
+                    builder: (context, settings, _) {
+                      final notice = settings.travelNotice;
+                      if (notice == null || notice.isEmpty) {
+                        return const SizedBox.shrink();
+                      }
+                      return Container(
+                        margin: EdgeInsets.only(bottom: 14.h),
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 14.w,
+                          vertical: 10.h,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Theme.of(
+                            context,
+                          ).primaryColor.withOpacity(0.12),
+                          borderRadius: BorderRadius.circular(14.r),
+                          border: Border.all(
+                            color: Theme.of(
+                              context,
+                            ).primaryColor.withOpacity(0.3),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.flight_takeoff_rounded,
+                              color: Theme.of(context).primaryColor,
+                              size: 20.sp,
+                            ),
+                            SizedBox(width: 10.w),
+                            Expanded(
+                              child: Text(
+                                notice,
+                                style: TextStyle(
+                                  fontSize: 12.sp,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            IconButton(
+                              icon: Icon(Icons.close_rounded, size: 18.sp),
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(),
+                              onPressed:
+                                  di<PrayerSettingsService>().clearTravelNotice,
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
 
                   // 2. Next Prayer Card
                   if (state.nextSalahName.isNotEmpty)
@@ -47,7 +104,29 @@ class HomeScreen extends BaseView<HomeCubit, HomeState> {
                           state.thePercentageBetweenCurrentTimeAndNextSalahTime,
                       doYouPrayTheLastSalah: state.doYouPrayTheLastSalah,
                     ),
-                  SizedBox(height: 28.h),
+                  SizedBox(height: 18.h),
+
+                  // 2b. Today Smart Hub (3-Pillar Strip, Ramadan/Fasting, Friday Kahf, Contextual Azkar)
+                  TodaySmartHubCard(
+                    dayPrayerTimes: state.dayPrayerTimes,
+                    onOpenPrayerTracker: () {
+                      if (onSwitchTab != null) {
+                        onSwitchTab!(0);
+                      } else {
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) =>
+                                const PrayerTrackerScreen(showBackButton: true),
+                          ),
+                        );
+                      }
+                    },
+                  ),
+                  SizedBox(height: 14.h),
+
+                  // 2c. Daily Quran Wird / Khatma Card
+                  const DailyWirdCard(),
+                  SizedBox(height: 24.h),
 
                   // 3. Navigation Grid
                   Text(

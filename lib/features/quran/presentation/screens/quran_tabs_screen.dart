@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:mohtadon/core/services/ayah_notes_service.dart';
+import 'package:mohtadon/core/services/services_locator.dart';
 import 'package:mohtadon/features/quran/presentation/controllers/quran_cubit.dart';
 import 'package:mohtadon/features/quran/presentation/screens/quran_mushaf_screen.dart';
 import 'package:mohtadon/features/quran/presentation/screens/quran_search_screen.dart';
@@ -30,7 +33,7 @@ class _QuranTabsScreenState extends State<QuranTabsScreen> {
       child: Builder(
         builder: (context) {
           return DefaultTabController(
-            length: 2,
+            length: 3,
             child: Directionality(
               textDirection: TextDirection.rtl,
               child: Scaffold(
@@ -77,8 +80,9 @@ class _QuranTabsScreenState extends State<QuranTabsScreen> {
                   ],
                   bottom: const TabBar(
                     tabs: [
-                      Tab(text: 'قائمة السور'),
-                      Tab(text: 'الصفحات المحفوظة'),
+                      Tab(text: 'السور'),
+                      Tab(text: 'المحفوظات'),
+                      Tab(text: 'الملاحظات'),
                     ],
                   ),
                 ),
@@ -272,6 +276,145 @@ class _QuranTabsScreenState extends State<QuranTabsScreen> {
                                   );
                                 },
                               ),
+
+                        // Tab 3: Personal Tadabbur Notes
+                        ValueListenableBuilder<List<AyahNoteModel>>(
+                          valueListenable: di<AyahNotesService>().notes,
+                          builder: (context, notesList, _) {
+                            if (notesList.isEmpty) {
+                              return Center(
+                                child: Padding(
+                                  padding: EdgeInsets.all(24.w),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.edit_note_rounded,
+                                        size: 56.sp,
+                                        color: Colors.grey.shade400,
+                                      ),
+                                      SizedBox(height: 12.h),
+                                      Text(
+                                        'لا توجد ملاحظات أو تدبّرات محفوظة بعد',
+                                        style: TextStyle(
+                                          fontSize: 15.sp,
+                                          color: Colors.grey.shade600,
+                                        ),
+                                      ),
+                                      SizedBox(height: 6.h),
+                                      Text(
+                                        'اضغط على أي آية أثناء قراءة المصحف لإضافة ملاحظة',
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                          fontSize: 12.sp,
+                                          color: Colors.grey.shade500,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            }
+                            return ListView.separated(
+                              padding: EdgeInsets.all(16.w),
+                              itemCount: notesList.length,
+                              separatorBuilder: (_, _) =>
+                                  SizedBox(height: 12.h),
+                              itemBuilder: (context, index) {
+                                final item = notesList[index];
+                                return Card(
+                                  elevation: 0,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(16.r),
+                                    side: BorderSide(
+                                      color: primary.withOpacity(0.18),
+                                    ),
+                                  ),
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(16.r),
+                                    onTap: () {
+                                      Navigator.of(context).push(
+                                        MaterialPageRoute<void>(
+                                          builder: (_) => QuranMushafScreen(
+                                            initialPage: item.page,
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                    child: Padding(
+                                      padding: EdgeInsets.all(16.w),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.stretch,
+                                        children: [
+                                          Row(
+                                            children: [
+                                              Container(
+                                                padding: EdgeInsets.symmetric(
+                                                  horizontal: 10.w,
+                                                  vertical: 4.h,
+                                                ),
+                                                decoration: BoxDecoration(
+                                                  color: primary.withOpacity(
+                                                    0.12,
+                                                  ),
+                                                  borderRadius:
+                                                      BorderRadius.circular(
+                                                        10.r,
+                                                      ),
+                                                ),
+                                                child: Text(
+                                                  'سورة ${item.soraNameAr} • الآية ${item.aya} (ص ${item.page})',
+                                                  style: TextStyle(
+                                                    color: primary,
+                                                    fontSize: 12.sp,
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                                ),
+                                              ),
+                                              const Spacer(),
+                                              IconButton(
+                                                icon: const Icon(
+                                                  Icons.delete_outline_rounded,
+                                                  color: Colors.redAccent,
+                                                ),
+                                                onPressed: () =>
+                                                    di<AyahNotesService>()
+                                                        .deleteNote(
+                                                          item.sura,
+                                                          item.aya,
+                                                        ),
+                                              ),
+                                            ],
+                                          ),
+                                          SizedBox(height: 8.h),
+                                          Text(
+                                            '﴿${item.ayaText}﴾',
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: GoogleFonts.amiri(
+                                              fontSize: 18.sp,
+                                              color: primary,
+                                              height: 1.7,
+                                            ),
+                                          ),
+                                          SizedBox(height: 8.h),
+                                          Text(
+                                            item.note,
+                                            style: TextStyle(
+                                              fontSize: 14.sp,
+                                              height: 1.6,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              },
+                            );
+                          },
+                        ),
                       ],
                     );
                   },

@@ -1,8 +1,18 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mohtadon/core/constants/app_constants.dart';
+import 'package:mohtadon/core/services/audio_player_service.dart';
+import 'package:mohtadon/core/services/ayah_notes_service.dart';
+import 'package:mohtadon/core/services/daily_habits_service.dart';
+import 'package:mohtadon/core/services/khatma_service.dart';
+import 'package:mohtadon/core/services/location_service.dart';
+import 'package:mohtadon/core/services/offline_audio_service.dart';
+import 'package:mohtadon/core/services/prayer_settings_service.dart';
+import 'package:mohtadon/core/services/seasonal_tools_service.dart';
 import 'package:mohtadon/features/azkar/data/models/azkar_models.dart';
+import 'package:mohtadon/features/quran/data/models/khatma_plan_model.dart';
 import 'package:mohtadon/features/quran/data/models/quran_models.dart';
 import 'package:mohtadon/features/reciters/data/models/reciter_models.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   group('AppConstants', () {
@@ -72,6 +82,259 @@ void main() {
       expect(chapter.revelationPlace, 'مدنية');
       expect(chapter.startPage, 2);
       expect(chapter.endPage, 49);
+    });
+  });
+
+  group('Khatma & Daily Wird Tracker', () {
+    test('KhatmaPlanModel computes progress, Juz, and JSON round-trip', () {
+      const model = KhatmaPlanModel(
+        isActive: true,
+        dailyPagesTarget: 20,
+        startPage: 1,
+        currentPage: 41,
+        completedPagesCount: 40,
+        todayDateKey: '2026-12-21',
+        todayPagesRead: [31, 32, 33, 34, 35],
+        streakDays: 3,
+      );
+
+      expect(model.pagesPerPrayer, 4);
+      expect(model.currentJuz, 3);
+      expect(model.todayReadCount, 5);
+      expect(model.todayRemainingPages, 15);
+      expect(model.isTodayWirdCompleted, isFalse);
+      expect(KhatmaPlanModel.fromJson(model.toJson()), model);
+    });
+
+    test(
+      'KhatmaService tracks daily Wird completion, streak, and Khatma finish',
+      () async {
+        TestWidgetsFlutterBinding.ensureInitialized();
+        SharedPreferences.setMockInitialValues({});
+
+        final service = KhatmaService();
+        await service.init();
+        await service.startNewPlan(
+          dailyPagesTarget: 2,
+          startPage: 603,
+          reminderEnabled: false,
+        );
+
+        final first = await service.markPageRead(603);
+        expect(first.justCompletedTodayWird, isFalse);
+        expect(first.justCompletedKhatma, isFalse);
+        expect(service.plan.value.currentPage, 604);
+        expect(service.plan.value.todayReadCount, 1);
+
+        final second = await service.markPageRead(604);
+        expect(second.justCompletedTodayWird, isTrue);
+        expect(second.justCompletedKhatma, isTrue);
+        expect(service.plan.value.streakDays, 1);
+        expect(service.plan.value.completedKhatmasCount, 1);
+        expect(service.plan.value.isKhatmaCompleted, isTrue);
+      },
+    );
+  });
+
+  group('DailyHabitsService (Smart Today Hub)', () {
+    test('currentSlot maps morning, evening, and sleep windows accurately', () {
+      expect(
+        DailyHabitsService.currentSlot(DateTime(2026, 12, 21, 7, 30)),
+        AzkarSlot.morning,
+      );
+      expect(
+        DailyHabitsService.currentSlot(DateTime(2026, 12, 21, 16, 45)),
+        AzkarSlot.evening,
+      );
+      expect(
+        DailyHabitsService.currentSlot(DateTime(2026, 12, 21, 22, 15)),
+        AzkarSlot.sleep,
+      );
+      expect(
+        DailyHabitsService.currentSlot(DateTime(2026, 12, 21, 1, 30)),
+        AzkarSlot.sleep,
+      );
+    });
+
+    test('persists Azkar slot completion and feedback mode', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      SharedPreferences.setMockInitialValues({});
+
+      final habits = DailyHabitsService();
+      await habits.init();
+      expect(habits.state.value.morningDone, isFalse);
+
+      await habits.updateAzkarSlotProgress(
+        slot: AzkarSlot.morning,
+        progress: 1.0,
+        isDone: true,
+      );
+      expect(habits.state.value.morningDone, isTrue);
+      expect(habits.state.value.completedAzkarSlotsCount, 1);
+
+      await habits.setFeedbackMode(TapFeedbackMode.both);
+      expect(habits.state.value.feedbackMode, TapFeedbackMode.both);
+    });
+  });
+
+  group('Phase 2: AyahNotesService & OfflineAudio', () {
+    test('AyahNotesService saves, retrieves, and deletes Ayah notes', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      SharedPreferences.setMockInitialValues({});
+
+      final service = AyahNotesService();
+      await service.init();
+      expect(service.hasNote(1, 1), isFalse);
+
+      await service.saveNote(
+        sura: 1,
+        aya: 1,
+        soraNameAr: 'الفاتحة',
+        page: 1,
+        ayaText: 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
+        noteText: 'الاستعانة بالله في كل أمر',
+      );
+      expect(service.hasNote(1, 1), isTrue);
+      expect(service.getNote(1, 1)?.note, 'الاستعانة بالله في كل أمر');
+
+      await service.deleteNote(1, 1);
+      expect(service.hasNote(1, 1), isFalse);
+    });
+
+    test('OfflineAudioService trackKey and AudioTrack.isOffline work', () {
+      expect(OfflineAudioService.trackKey(12, '001'), '12_001');
+      const online = AudioTrack(
+        title: 'سورة الفاتحة',
+        subtitle: 'قارئ',
+        url: 'https://example.com/001.mp3',
+      );
+      const offline = AudioTrack(
+        title: 'سورة الفاتحة',
+        subtitle: 'قارئ',
+        url: 'https://example.com/001.mp3',
+        localPath: '/data/offline_quran/12_001.mp3',
+      );
+      expect(online.isOffline, isFalse);
+      expect(offline.isOffline, isTrue);
+    });
+  });
+
+  group('Phase 3: PrayerSettingsService & Travel Mode', () {
+    test(
+      'PrayerSettingsService persists per-prayer modes and work preset',
+      () async {
+        TestWidgetsFlutterBinding.ensureInitialized();
+        SharedPreferences.setMockInitialValues({});
+
+        final service = PrayerSettingsService();
+        await service.init();
+        expect(service.state.value.modeFor('dhuhr'), PrayerAlertMode.fullAzan);
+
+        await service.applyPresetWorkMode();
+        expect(service.state.value.modeFor('fajr'), PrayerAlertMode.preAlert);
+        expect(service.state.value.modeFor('dhuhr'), PrayerAlertMode.silent);
+        expect(service.state.value.modeFor('asr'), PrayerAlertMode.silent);
+
+        await service.setPrayerMode('isha', PrayerAlertMode.off);
+        expect(service.state.value.modeFor('isha'), PrayerAlertMode.off);
+      },
+    );
+
+    test('LocationService.distanceKm detects city-level travel accurately', () {
+      // Cairo to Alexandria is ~180 km (> 20 km threshold)
+      final dist = LocationService.distanceKm(
+        30.0444,
+        31.2357,
+        31.2001,
+        29.9187,
+      );
+      expect(dist, greaterThan(150));
+      expect(dist, lessThan(220));
+    });
+  });
+
+  group('Phase 3: PrayerSettingsService & Travel Mode', () {
+    test(
+      'PrayerSettingsService persists per-prayer modes and work preset',
+      () async {
+        TestWidgetsFlutterBinding.ensureInitialized();
+        SharedPreferences.setMockInitialValues({});
+
+        final service = PrayerSettingsService();
+        await service.init();
+        expect(service.state.value.modeFor('dhuhr'), PrayerAlertMode.fullAzan);
+
+        await service.applyPresetWorkMode();
+        expect(service.state.value.modeFor('fajr'), PrayerAlertMode.preAlert);
+        expect(service.state.value.modeFor('dhuhr'), PrayerAlertMode.silent);
+        expect(service.state.value.modeFor('asr'), PrayerAlertMode.silent);
+
+        await service.setPrayerMode('isha', PrayerAlertMode.off);
+        expect(service.state.value.modeFor('isha'), PrayerAlertMode.off);
+      },
+    );
+
+    test('LocationService.distanceKm detects city-level travel accurately', () {
+      // Cairo to Alexandria is ~180 km (> 20 km threshold)
+      final dist = LocationService.distanceKm(
+        30.0444,
+        31.2357,
+        31.2001,
+        29.9187,
+      );
+      expect(dist, greaterThan(150));
+      expect(dist, lessThan(220));
+    });
+  });
+
+  group('Phase 4: SeasonalToolsService', () {
+    test(
+      'persists opt-in seasonal toggles and computes Ramadan countdown',
+      () async {
+        TestWidgetsFlutterBinding.ensureInitialized();
+        SharedPreferences.setMockInitialValues({});
+
+        final service = SeasonalToolsService();
+        await service.init();
+        expect(service.state.value.ramadanModeEnabled, isFalse);
+
+        await service.setRamadanModeEnabled(true);
+        await service.setMondayThursdayEnabled(true);
+        await service.setWhiteDaysEnabled(true);
+
+        expect(service.state.value.ramadanModeEnabled, isTrue);
+        expect(service.state.value.mondayThursdayEnabled, isTrue);
+        expect(service.state.value.whiteDaysEnabled, isTrue);
+
+        final days = SeasonalToolsService.daysUntilRamadan(
+          DateTime(2026, 12, 21),
+        );
+        expect(days, greaterThanOrEqualTo(0));
+        expect(days, lessThanOrEqualTo(355));
+      },
+    );
+  });
+
+  group('Phase 4: SeasonalToolsService', () {
+    test('persists opt-in seasonal toggles and computes Ramadan countdown', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      SharedPreferences.setMockInitialValues({});
+
+      final service = SeasonalToolsService();
+      await service.init();
+      expect(service.state.value.ramadanModeEnabled, isFalse);
+
+      await service.setRamadanModeEnabled(true);
+      await service.setMondayThursdayEnabled(true);
+      await service.setWhiteDaysEnabled(true);
+
+      expect(service.state.value.ramadanModeEnabled, isTrue);
+      expect(service.state.value.mondayThursdayEnabled, isTrue);
+      expect(service.state.value.whiteDaysEnabled, isTrue);
+
+      final days = SeasonalToolsService.daysUntilRamadan(DateTime(2026, 12, 21));
+      expect(days, greaterThanOrEqualTo(0));
+      expect(days, lessThanOrEqualTo(355));
     });
   });
 }

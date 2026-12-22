@@ -17,6 +17,26 @@ class ServicesLocator {
     if (!di.isRegistered<QuranDatabaseService>()) {
       di.registerLazySingleton<QuranDatabaseService>(QuranDatabaseService.new);
     }
+    if (!di.isRegistered<KhatmaService>()) {
+      di.registerLazySingleton<KhatmaService>(KhatmaService.new);
+    }
+    if (!di.isRegistered<DailyHabitsService>()) {
+      di.registerLazySingleton<DailyHabitsService>(DailyHabitsService.new);
+    }
+    if (!di.isRegistered<AyahNotesService>()) {
+      di.registerLazySingleton<AyahNotesService>(AyahNotesService.new);
+    }
+    if (!di.isRegistered<OfflineAudioService>()) {
+      di.registerLazySingleton<OfflineAudioService>(OfflineAudioService.new);
+    }
+    if (!di.isRegistered<PrayerSettingsService>()) {
+      di.registerLazySingleton<PrayerSettingsService>(
+        PrayerSettingsService.new,
+      );
+    }
+    if (!di.isRegistered<SeasonalToolsService>()) {
+      di.registerLazySingleton<SeasonalToolsService>(SeasonalToolsService.new);
+    }
 
     // Feature DI
     if (!di.isRegistered<BaseSplashRemoteDataSource>()) {

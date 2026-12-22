@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:intl/intl.dart' hide TextDirection;
+import 'package:mohtadon/core/services/prayer_settings_service.dart';
+import 'package:mohtadon/core/services/services_locator.dart';
 import 'package:mohtadon/features/prayer_tracker/presentation/controllers/prayer_tracker_cubit.dart';
+import 'package:mohtadon/features/prayer_tracker/presentation/screens/prayer_settings_screen.dart';
 
 class PrayerTrackerScreen extends StatelessWidget {
   const PrayerTrackerScreen({super.key, this.showBackButton = false});
@@ -22,6 +25,24 @@ class PrayerTrackerScreen extends StatelessWidget {
           appBar: AppBar(
             automaticallyImplyLeading: showBackButton,
             title: const Text('متابعة الصلوات'),
+            actions: [
+              Builder(
+                builder: (ctx) => IconButton(
+                  tooltip: 'إعدادات الأذان ووضع السفر',
+                  icon: const Icon(Icons.tune_rounded),
+                  onPressed: () {
+                    Navigator.of(ctx).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => PrayerSettingsScreen(
+                          onSettingsChanged: () =>
+                              ctx.read<PrayerTrackerCubit>().rescheduleAzan(),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
           ),
           body: BlocBuilder<PrayerTrackerCubit, PrayerTrackerState>(
             builder: (context, state) {
@@ -283,6 +304,60 @@ class PrayerTrackerScreen extends StatelessWidget {
                                         fontSize: 13.sp,
                                       ),
                                     ),
+                                  ),
+                                  SizedBox(width: 6.w),
+                                  ValueListenableBuilder<PrayerSettingsState>(
+                                    valueListenable:
+                                        di<PrayerSettingsService>().state,
+                                    builder: (context, settings, _) {
+                                      final mode = settings.modeFor(salah.key);
+                                      final icon = switch (mode) {
+                                        PrayerAlertMode.fullAzan =>
+                                          Icons.volume_up_rounded,
+                                        PrayerAlertMode.preAlert =>
+                                          Icons.alarm_on_rounded,
+                                        PrayerAlertMode.silent =>
+                                          Icons.notifications_none_rounded,
+                                        PrayerAlertMode.off =>
+                                          Icons.notifications_off_outlined,
+                                      };
+                                      return IconButton(
+                                        tooltip:
+                                            PrayerSettingsService.modeLabel(
+                                              mode,
+                                            ),
+                                        icon: Icon(
+                                          icon,
+                                          size: 20.sp,
+                                          color: mode == PrayerAlertMode.off
+                                              ? Colors.grey
+                                              : primary,
+                                        ),
+                                        padding: EdgeInsets.zero,
+                                        constraints: const BoxConstraints(),
+                                        onPressed: () async {
+                                          final svc =
+                                              di<PrayerSettingsService>();
+                                          await svc.cyclePrayerMode(salah.key);
+                                          await cubit.rescheduleAzan();
+                                          if (!context.mounted) return;
+                                          final nextMode = svc.state.value
+                                              .modeFor(salah.key);
+                                          ScaffoldMessenger.of(
+                                            context,
+                                          ).showSnackBar(
+                                            SnackBar(
+                                              content: Text(
+                                                'صلاة ${salah.arabicName}: ${PrayerSettingsService.modeLabel(nextMode)}',
+                                              ),
+                                              duration: const Duration(
+                                                seconds: 1,
+                                              ),
+                                            ),
+                                          );
+                                        },
+                                      );
+                                    },
                                   ),
                                 ],
                               ),

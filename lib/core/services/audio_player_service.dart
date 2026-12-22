@@ -9,16 +9,20 @@ class AudioTrack extends Equatable {
     required this.title,
     required this.subtitle,
     required this.url,
+    this.localPath,
     this.isLiveStream = false,
   });
 
   final String title;
   final String subtitle;
   final String url;
+  final String? localPath;
   final bool isLiveStream;
 
+  bool get isOffline => localPath != null && localPath!.isNotEmpty;
+
   @override
-  List<Object?> get props => [title, subtitle, url, isLiveStream];
+  List<Object?> get props => [title, subtitle, url, localPath, isLiveStream];
 }
 
 class AppAudioState extends Equatable {
@@ -151,7 +155,11 @@ class AudioPlayerService {
 
     try {
       final sources = tracks
-          .map((t) => AudioSource.uri(Uri.parse(t.url)))
+          .map(
+            (t) => t.isOffline
+                ? AudioSource.file(t.localPath!)
+                : AudioSource.uri(Uri.parse(t.url)),
+          )
           .toList();
       await _player.setAudioSources(sources, initialIndex: safeIndex);
       await _player.setShuffleModeEnabled(state.value.isShuffleEnabled);

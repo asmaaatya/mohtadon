@@ -5,6 +5,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:mohtadon/core/constants/app_constants.dart';
 import 'package:mohtadon/features/hijri_calendar/hijri_calendar.dart';
 import 'package:mohtadon/features/names_of_allah/names_of_allah.dart';
+import 'package:mohtadon/features/prayer_tracker/prayer_tracker.dart';
 import 'package:mohtadon/features/qibla/qibla.dart';
 import 'package:mohtadon/features/sebha/sebha.dart';
 import 'package:mohtadon/features/shehada/shehada.dart';
@@ -66,6 +67,14 @@ class MoreScreen extends StatelessWidget {
         icon: Icons.calendar_month_rounded,
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute<void>(builder: (_) => const HijriCalendarScreen()),
+        ),
+      ),
+      _MoreItem(
+        title: 'التنبيهات والسفر',
+        subtitle: 'تخصيص صوت كل صلاة ووضع السفر',
+        icon: Icons.notifications_active_outlined,
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const PrayerSettingsScreen()),
         ),
       ),
       _MoreItem(

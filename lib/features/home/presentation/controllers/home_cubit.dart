@@ -42,6 +42,12 @@ class HomeCubit extends BaseCubit<HomeState> {
       final randomAya = ayatData[random.nextInt(ayatData.length)]['text'];
 
       emit(state.copyWith(randomDuaa: randomDuaa, randomAya: randomAya));
+      unawaited(
+        HomeWidgetService.updateDailyInspiration(
+          aya: randomAya.toString(),
+          duaa: randomDuaa.toString(),
+        ),
+      );
     } catch (e) {
       // Ignore if assets missing or parsing fails for now
     }
