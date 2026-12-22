@@ -37,6 +37,9 @@ class ServicesLocator {
     if (!di.isRegistered<SeasonalToolsService>()) {
       di.registerLazySingleton<SeasonalToolsService>(SeasonalToolsService.new);
     }
+    if (!di.isRegistered<KidsCornerService>()) {
+      di.registerLazySingleton<KidsCornerService>(KidsCornerService.new);
+    }
 
     // Feature DI
     if (!di.isRegistered<BaseSplashRemoteDataSource>()) {

@@ -4,11 +4,13 @@ import 'package:mohtadon/core/services/audio_player_service.dart';
 import 'package:mohtadon/core/services/ayah_notes_service.dart';
 import 'package:mohtadon/core/services/daily_habits_service.dart';
 import 'package:mohtadon/core/services/khatma_service.dart';
+import 'package:mohtadon/core/services/kids_corner_service.dart';
 import 'package:mohtadon/core/services/location_service.dart';
 import 'package:mohtadon/core/services/offline_audio_service.dart';
 import 'package:mohtadon/core/services/prayer_settings_service.dart';
 import 'package:mohtadon/core/services/seasonal_tools_service.dart';
 import 'package:mohtadon/features/azkar/data/models/azkar_models.dart';
+import 'package:mohtadon/features/kids_corner/data/kids_content_data.dart';
 import 'package:mohtadon/features/quran/data/models/khatma_plan_model.dart';
 import 'package:mohtadon/features/quran/data/models/quran_models.dart';
 import 'package:mohtadon/features/reciters/data/models/reciter_models.dart';
@@ -316,25 +318,102 @@ void main() {
   });
 
   group('Phase 4: SeasonalToolsService', () {
-    test('persists opt-in seasonal toggles and computes Ramadan countdown', () async {
+    test(
+      'persists opt-in seasonal toggles and computes Ramadan countdown',
+      () async {
+        TestWidgetsFlutterBinding.ensureInitialized();
+        SharedPreferences.setMockInitialValues({});
+
+        final service = SeasonalToolsService();
+        await service.init();
+        expect(service.state.value.ramadanModeEnabled, isFalse);
+
+        await service.setRamadanModeEnabled(true);
+        await service.setMondayThursdayEnabled(true);
+        await service.setWhiteDaysEnabled(true);
+
+        expect(service.state.value.ramadanModeEnabled, isTrue);
+        expect(service.state.value.mondayThursdayEnabled, isTrue);
+        expect(service.state.value.whiteDaysEnabled, isTrue);
+
+        final days = SeasonalToolsService.daysUntilRamadan(
+          DateTime(2026, 12, 21),
+        );
+        expect(days, greaterThanOrEqualTo(0));
+        expect(days, lessThanOrEqualTo(355));
+      },
+    );
+  });
+
+  group('Kids Corner', () {
+    test(
+      'KidsCornerService awards stars, tracks highlights, and unlocks days',
+      () async {
+        TestWidgetsFlutterBinding.ensureInitialized();
+        SharedPreferences.setMockInitialValues({});
+
+        final kids = KidsCornerService();
+        await kids.init();
+        expect(kids.state.value.isEnabled, isFalse);
+
+        await kids.setEnabled(true);
+        await kids.setChildName('عمر');
+        await kids.completeZekr(
+          zekrId: 'before_sleep',
+          situationTitle: 'قبل النوم',
+        );
+        await kids.toggleSmallStep(
+          stepId: 'step_help',
+          parentHighlightText: 'ساعد في البيت بروح جميلة',
+        );
+        await kids.completeStory(
+          storyId: 'mercy_cat',
+          storyTitle: 'رحمة بالقطة الصغيرة',
+        );
+        await kids.rewardGameWin(gameName: 'رتّب خطوات الوضوء');
+
+        expect(kids.state.value.isEnabled, isTrue);
+        expect(kids.state.value.childName, 'عمر');
+        expect(kids.state.value.stars, 6); // 1 zekr + 1 step + 2 story + 2 game
+        expect(kids.state.value.activeDaysCount, 1);
+        expect(kids.state.value.weeklyHighlights.length, 4);
+        expect(KidsContentData.situationalAzkar.length, 6);
+        expect(KidsContentData.stories.length, 5);
+        expect(KidsContentData.wuduSteps.length, 6);
+      },
+    );
+  });
+
+  group('Kids Corner', () {
+    test('KidsCornerService awards stars, tracks highlights, and unlocks days', () async {
       TestWidgetsFlutterBinding.ensureInitialized();
       SharedPreferences.setMockInitialValues({});
 
-      final service = SeasonalToolsService();
-      await service.init();
-      expect(service.state.value.ramadanModeEnabled, isFalse);
+      final kids = KidsCornerService();
+      await kids.init();
+      expect(kids.state.value.isEnabled, isFalse);
 
-      await service.setRamadanModeEnabled(true);
-      await service.setMondayThursdayEnabled(true);
-      await service.setWhiteDaysEnabled(true);
+      await kids.setEnabled(true);
+      await kids.setChildName('عمر');
+      await kids.completeZekr(zekrId: 'before_sleep', situationTitle: 'قبل النوم');
+      await kids.toggleSmallStep(
+        stepId: 'step_help',
+        parentHighlightText: 'ساعد في البيت بروح جميلة',
+      );
+      await kids.completeStory(
+        storyId: 'mercy_cat',
+        storyTitle: 'رحمة بالقطة الصغيرة',
+      );
+      await kids.rewardGameWin(gameName: 'رتّب خطوات الوضوء');
 
-      expect(service.state.value.ramadanModeEnabled, isTrue);
-      expect(service.state.value.mondayThursdayEnabled, isTrue);
-      expect(service.state.value.whiteDaysEnabled, isTrue);
-
-      final days = SeasonalToolsService.daysUntilRamadan(DateTime(2026, 12, 21));
-      expect(days, greaterThanOrEqualTo(0));
-      expect(days, lessThanOrEqualTo(355));
+      expect(kids.state.value.isEnabled, isTrue);
+      expect(kids.state.value.childName, 'عمر');
+      expect(kids.state.value.stars, 6); // 1 zekr + 1 step + 2 story + 2 game
+      expect(kids.state.value.activeDaysCount, 1);
+      expect(kids.state.value.weeklyHighlights.length, 4);
+      expect(KidsContentData.situationalAzkar.length, 6);
+      expect(KidsContentData.stories.length, 5);
+      expect(KidsContentData.wuduSteps.length, 6);
     });
   });
 }

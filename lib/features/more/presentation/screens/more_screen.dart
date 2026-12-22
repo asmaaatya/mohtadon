@@ -3,7 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:mohtadon/core/constants/app_constants.dart';
+import 'package:mohtadon/core/services/kids_corner_service.dart';
+import 'package:mohtadon/core/services/services_locator.dart';
 import 'package:mohtadon/features/hijri_calendar/hijri_calendar.dart';
+import 'package:mohtadon/features/kids_corner/kids_corner.dart';
 import 'package:mohtadon/features/names_of_allah/names_of_allah.dart';
 import 'package:mohtadon/features/prayer_tracker/prayer_tracker.dart';
 import 'package:mohtadon/features/qibla/qibla.dart';
@@ -125,70 +128,143 @@ class MoreScreen extends StatelessWidget {
             ),
           ],
         ),
-        body: GridView.builder(
+        body: SingleChildScrollView(
           padding: EdgeInsets.all(16.w),
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            crossAxisSpacing: 12.w,
-            mainAxisSpacing: 12.h,
-            childAspectRatio: 1.15,
-          ),
-          itemCount: items.length,
-          itemBuilder: (context, index) {
-            final item = items[index];
-            return InkWell(
-              onTap: item.onTap,
-              borderRadius: BorderRadius.circular(18.r),
-              child: Container(
-                padding: EdgeInsets.all(16.w),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).cardColor,
-                  borderRadius: BorderRadius.circular(18.r),
-                  border: Border.all(color: primary.withOpacity(0.16)),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.03),
-                      blurRadius: 10.r,
-                      offset: Offset(0, 4.h),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Container(
-                      padding: EdgeInsets.all(12.w),
-                      decoration: BoxDecoration(
-                        color: primary.withOpacity(0.1),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(item.icon, color: primary, size: 28.sp),
-                    ),
-                    SizedBox(height: 10.h),
-                    Text(
-                      item.title,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 15.sp,
-                        fontWeight: FontWeight.bold,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Opt-in Kids Corner Toggle Card (keeps adult identity clean!)
+              ValueListenableBuilder<KidsCornerState>(
+                valueListenable: di<KidsCornerService>().state,
+                builder: (context, kidsState, _) {
+                  return Container(
+                    margin: EdgeInsets.only(bottom: 16.h),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).cardColor,
+                      borderRadius: BorderRadius.circular(18.r),
+                      border: Border.all(
+                        color: kidsState.isEnabled
+                            ? primary.withOpacity(0.45)
+                            : primary.withOpacity(0.16),
                       ),
                     ),
-                    SizedBox(height: 4.h),
-                    Text(
-                      item.subtitle,
-                      textAlign: TextAlign.center,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 11.sp,
-                        color: Colors.grey.shade600,
-                      ),
+                    child: Column(
+                      children: [
+                        SwitchListTile(
+                          title: const Text('ركن الأطفال ✨'),
+                          subtitle: const Text(
+                            'قسم منفصل وآمن للأذكار بالصوت والقصص والألعاب',
+                          ),
+                          secondary: Icon(
+                            Icons.child_care_rounded,
+                            color: primary,
+                          ),
+                          value: kidsState.isEnabled,
+                          activeThumbColor: primary,
+                          onChanged: di<KidsCornerService>().setEnabled,
+                        ),
+                        if (kidsState.isEnabled)
+                          Padding(
+                            padding: EdgeInsets.fromLTRB(16.w, 0, 16.w, 14.h),
+                            child: SizedBox(
+                              width: double.infinity,
+                              child: ElevatedButton.icon(
+                                onPressed: () {
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                      builder: (_) => const KidsHomeScreen(),
+                                    ),
+                                  );
+                                },
+                                icon: const Icon(Icons.auto_awesome_rounded),
+                                label: Text(
+                                  'دخول ركن الأطفال (${kidsState.stars} ⭐)',
+                                  style: TextStyle(
+                                    fontSize: 14.sp,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                style: ElevatedButton.styleFrom(
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12.r),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
-                  ],
-                ),
+                  );
+                },
               ),
-            );
-          },
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  crossAxisSpacing: 12.w,
+                  mainAxisSpacing: 12.h,
+                  childAspectRatio: 1.15,
+                ),
+                itemCount: items.length,
+                itemBuilder: (context, index) {
+                  final item = items[index];
+                  return InkWell(
+                    onTap: item.onTap,
+                    borderRadius: BorderRadius.circular(18.r),
+                    child: Container(
+                      padding: EdgeInsets.all(16.w),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).cardColor,
+                        borderRadius: BorderRadius.circular(18.r),
+                        border: Border.all(color: primary.withOpacity(0.16)),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.03),
+                            blurRadius: 10.r,
+                            offset: Offset(0, 4.h),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            padding: EdgeInsets.all(12.w),
+                            decoration: BoxDecoration(
+                              color: primary.withOpacity(0.1),
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(item.icon, color: primary, size: 28.sp),
+                          ),
+                          SizedBox(height: 10.h),
+                          Text(
+                            item.title,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 15.sp,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          SizedBox(height: 4.h),
+                          Text(
+                            item.subtitle,
+                            textAlign: TextAlign.center,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11.sp,
+                              color: Colors.grey.shade600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );

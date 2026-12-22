@@ -6,6 +6,8 @@
 		<string>نحتاج إلى موقعك الجغرافي لحساب مواقيت الصلاة بدقة في منطقتك الحالية.</string>
 		<key>NSLocationAlwaysUsageDescription</key>
 		<string>نحتاج إلى موقعك الجغرافي لحساب مواقيت الصلاة بدقة في منطقتك الحالية.</string>
+		<key>NSMicrophoneUsageDescription</key>
+		<string>نحتاج إلى الميكروفون في ركن الأطفال ليتمكن الطفل من تسجيل الذكر وسماع صوته محلياً على الجهاز فقط.</string>
 		<key>CADisableMinimumFrameDurationOnPhone</key>
 		<true/>
 		<key>CFBundleDevelopmentRegion</key>

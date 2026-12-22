@@ -5,6 +5,7 @@ export 'services/azan_notification_service.dart';
 export 'services/daily_habits_service.dart';
 export 'services/home_widget_service.dart';
 export 'services/khatma_service.dart';
+export 'services/kids_corner_service.dart';
 export 'services/location_service.dart';
 export 'services/offline_audio_service.dart';
 export 'services/prayer_settings_service.dart';

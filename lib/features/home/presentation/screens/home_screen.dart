@@ -6,6 +6,7 @@ import 'package:mohtadon/features/azkar/azkar.dart';
 import 'package:mohtadon/features/duaa/duaa.dart';
 import 'package:mohtadon/features/hadith/hadith.dart';
 import 'package:mohtadon/features/home/presentation/widgets/today_smart_hub_card.dart';
+import 'package:mohtadon/features/kids_corner/kids_corner.dart';
 import 'package:mohtadon/features/more/more.dart';
 import 'package:mohtadon/features/prayer_tracker/prayer_tracker.dart';
 import 'package:mohtadon/features/qibla/qibla.dart';
@@ -126,6 +127,63 @@ class HomeScreen extends BaseView<HomeCubit, HomeState> {
 
                   // 2c. Daily Quran Wird / Khatma Card
                   const DailyWirdCard(),
+
+                  // 2d. Optional Kids Corner Quick Launcher (only visible when opt-in toggle is ON)
+                  ValueListenableBuilder<KidsCornerState>(
+                    valueListenable: di<KidsCornerService>().state,
+                    builder: (context, kidsState, _) {
+                      if (!kidsState.isEnabled) return const SizedBox.shrink();
+                      return Padding(
+                        padding: EdgeInsets.only(top: 12.h),
+                        child: InkWell(
+                          onTap: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const KidsHomeScreen(),
+                              ),
+                            );
+                          },
+                          borderRadius: BorderRadius.circular(16.r),
+                          child: Container(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: 16.w,
+                              vertical: 12.h,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).cardColor,
+                              borderRadius: BorderRadius.circular(16.r),
+                              border: Border.all(
+                                color: Theme.of(
+                                  context,
+                                ).primaryColor.withOpacity(0.28),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Text('🌟', style: TextStyle(fontSize: 22.sp)),
+                                SizedBox(width: 10.w),
+                                Expanded(
+                                  child: Text(
+                                    'ركن الأطفال • ${kidsState.childName} (${kidsState.stars} ⭐)',
+                                    style: TextStyle(
+                                      fontSize: 14.sp,
+                                      fontWeight: FontWeight.bold,
+                                      color: Theme.of(context).primaryColor,
+                                    ),
+                                  ),
+                                ),
+                                Icon(
+                                  Icons.arrow_forward_ios_rounded,
+                                  size: 15.sp,
+                                  color: Theme.of(context).primaryColor,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
                   SizedBox(height: 24.h),
 
                   // 3. Navigation Grid
