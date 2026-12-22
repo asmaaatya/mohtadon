@@ -17,6 +17,8 @@ import 'package:mohtadon/core/services/prayer_timings_cache.dart';
 import 'package:mohtadon/core/services/seasonal_tools_service.dart';
 import 'package:mohtadon/core/widgets/app_shimmer.dart';
 import 'package:mohtadon/features/azkar/data/models/azkar_models.dart';
+import 'package:mohtadon/features/azkar/data/services/azkar_audio_service.dart';
+import 'package:mohtadon/features/azkar/presentation/widgets/azkar_zekr_text.dart';
 import 'package:mohtadon/features/home/domain/use_cases/get_day_prayer_times_use_case.dart';
 import 'package:mohtadon/features/kids_corner/data/kids_content_data.dart';
 import 'package:mohtadon/features/kids_corner/presentation/widgets/kids_celebration_widget.dart';
@@ -586,5 +588,39 @@ void main() {
         }
       },
     );
+
+    test(
+      'Azkary curated groups load with audio catalog and Quran detection',
+      () async {
+        TestWidgetsFlutterBinding.ensureInitialized();
+        for (final group in AzkarAudioGroup.values) {
+          final cat = await AzkarCategoryModel.loadCuratedGroup(group);
+          expect(cat.items, isNotEmpty);
+          expect(cat.items.any((e) => e.audioUrl != null), isTrue);
+        }
+        final morning = await AzkarCategoryModel.loadCuratedGroup(
+          AzkarAudioGroup.morning,
+        );
+        expect(morning.items.first.isQuran, isTrue);
+      },
+    );
+
+    testWidgets('AzkarZekrText renders Quranic verse seals smoothly', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: AzkarZekrText(
+              text:
+                  'بِسْمِ اللهِ الرَّحْمَنِ الرَّحِيمِ قُلْ هُوَ ٱللَّهُ أَحَدٌ، ٱللَّهُ ٱلصَّمَدُ، لَمْ يَلِدْ وَلَمْ يُولَدْ، وَلَمْ يَكُن لَّهُۥ كُفُوًا أَحَدٌۢ.',
+              fontSize: 22,
+              isQuran: true,
+            ),
+          ),
+        ),
+      );
+      expect(find.byType(AzkarZekrText), findsOneWidget);
+    });
   });
 }

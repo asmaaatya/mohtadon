@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:mohtadon/core/services/azan_notification_service.dart';
 import 'package:mohtadon/features/azkar/data/models/azkar_models.dart';
+import 'package:mohtadon/features/azkar/data/services/azkar_audio_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 enum AzkarSlot { morning, evening, sleep }
@@ -359,8 +360,21 @@ class DailyHabitsService {
     }
   }
 
-  /// Loads the matching category from `assets/azkar/azkar.json` for a slot.
+  /// Loads the curated Azkary group (Morning / Evening / Sleep) with audio &
+  /// virtues, falling back to `assets/azkar/azkar.json` if needed.
   Future<AzkarCategoryModel?> loadCategoryForSlot(AzkarSlot slot) async {
+    try {
+      final group = switch (slot) {
+        AzkarSlot.morning => AzkarAudioGroup.morning,
+        AzkarSlot.evening => AzkarAudioGroup.evening,
+        AzkarSlot.sleep => AzkarAudioGroup.sleep,
+      };
+      final curated = await AzkarCategoryModel.loadCuratedGroup(group);
+      if (curated.items.isNotEmpty) return curated;
+    } catch (_) {
+      // Fall back to Hisn Al-Muslim bundle below.
+    }
+
     _cachedAzkar ??= await _loadAllAzkar();
     final targetId = slot == AzkarSlot.sleep ? 2 : 1;
     for (final cat in _cachedAzkar!) {
