@@ -4,6 +4,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mohtadon/features/azkar/azkar.dart';
 import 'package:mohtadon/features/duaa/duaa.dart';
+import 'package:mohtadon/features/fasting/fasting.dart';
 import 'package:mohtadon/features/hadith/hadith.dart';
 import 'package:mohtadon/features/home/presentation/widgets/today_smart_hub_card.dart';
 import 'package:mohtadon/features/kids_corner/kids_corner.dart';
@@ -220,7 +221,7 @@ class HomeScreen extends BaseView<HomeCubit, HomeState> {
                     ),
                   ),
                   SizedBox(height: 16.h),
-                  _buildNavigationGrid(context),
+                  _buildNavigationGrid(context, state),
                   SizedBox(height: 28.h),
 
                   // 4. Today's Content
@@ -373,13 +374,23 @@ class HomeScreen extends BaseView<HomeCubit, HomeState> {
     );
   }
 
-  Widget _buildNavigationGrid(BuildContext context) {
+  Widget _buildNavigationGrid(BuildContext context, HomeState state) {
     final items = [
       (
         title: 'الأذكار',
         icon: Icons.book_outlined,
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute<void>(builder: (_) => const AzkarListScreen()),
+        ),
+      ),
+      (
+        title: 'الصيام',
+        icon: Icons.nights_stay_outlined,
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) =>
+                FastingScreen(todayMaghribRaw: state.dayPrayerTimes?.maghrib),
+          ),
         ),
       ),
       (

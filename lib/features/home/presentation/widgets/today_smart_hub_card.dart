@@ -7,11 +7,13 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:hijri/hijri_calendar.dart';
 import 'package:mohtadon/core/constants/app_constants.dart';
 import 'package:mohtadon/core/services/daily_habits_service.dart';
+import 'package:mohtadon/core/services/fasting_service.dart';
 import 'package:mohtadon/core/services/khatma_service.dart';
 import 'package:mohtadon/core/services/seasonal_tools_service.dart';
 import 'package:mohtadon/core/services/services_locator.dart';
 import 'package:mohtadon/core/theme/app_color_manager.dart';
 import 'package:mohtadon/features/azkar/azkar.dart';
+import 'package:mohtadon/features/fasting/fasting.dart';
 import 'package:mohtadon/features/home/domain/use_cases/get_day_prayer_times_use_case.dart';
 import 'package:mohtadon/features/quran/quran.dart';
 
@@ -131,6 +133,131 @@ class TodaySmartHubCard extends StatelessWidget {
               },
             ),
             SizedBox(height: 14.h),
+
+            // 1a. Active Fasting Today Banner (only shown when user marked Fasting Today)
+            if (di.isRegistered<FastingService>())
+              ValueListenableBuilder<FastingState>(
+                valueListenable: di<FastingService>().state,
+                builder: (context, fastingState, _) {
+                  if (!fastingState.isFastingToday) {
+                    return const SizedBox.shrink();
+                  }
+                  final type = fastingState.todayFastingType;
+                  String iftarInfo = 'تقبّل الله صيامك';
+                  if (dayPrayerTimes != null &&
+                      dayPrayerTimes!.maghrib.isNotEmpty) {
+                    final maghrib = AppConstants.parsePrayerTime(
+                      dayPrayerTimes!.maghrib,
+                      now,
+                    );
+                    if (maghrib != null) {
+                      final cleanMaghrib = AppConstants.cleanPrayerTime(
+                        dayPrayerTimes!.maghrib,
+                      );
+                      if (maghrib.isAfter(now)) {
+                        final diff = maghrib.difference(now);
+                        iftarInfo =
+                            'متبقي على الإفطار ($cleanMaghrib): ${diff.inHours} س ${diff.inMinutes % 60} د';
+                      } else {
+                        iftarInfo =
+                            'حان وقت الإفطار ($cleanMaghrib) — تقبّل الله';
+                      }
+                    }
+                  }
+                  return Padding(
+                    padding: EdgeInsets.only(bottom: 12.h),
+                    child: InkWell(
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => FastingScreen(
+                              todayMaghribRaw: dayPrayerTimes?.maghrib,
+                            ),
+                          ),
+                        );
+                      },
+                      borderRadius: BorderRadius.circular(16.r),
+                      child: Container(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 14.w,
+                          vertical: 12.h,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColorManager.success.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(16.r),
+                          border: Border.all(
+                            color: AppColorManager.success.withOpacity(0.45),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: EdgeInsets.all(8.w),
+                              decoration: BoxDecoration(
+                                color: AppColorManager.success.withOpacity(
+                                  0.16,
+                                ),
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                Icons.nights_stay_rounded,
+                                color: AppColorManager.success,
+                                size: 20.sp,
+                              ),
+                            ),
+                            SizedBox(width: 10.w),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'صائم اليوم (${type != null ? FastingService.typeLabel(type) : 'تطوع'}) 🌙',
+                                    style: TextStyle(
+                                      fontSize: 13.sp,
+                                      fontWeight: FontWeight.bold,
+                                      color: AppColorManager.success,
+                                    ),
+                                  ),
+                                  SizedBox(height: 2.h),
+                                  Text(
+                                    iftarInfo,
+                                    style: TextStyle(
+                                      fontSize: 11.sp,
+                                      color: Colors.grey.shade700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'نسخ دعاء الإفطار',
+                              icon: Icon(
+                                Icons.copy_rounded,
+                                size: 18.sp,
+                                color: AppColorManager.success,
+                              ),
+                              onPressed: () async {
+                                await Clipboard.setData(
+                                  const ClipboardData(
+                                    text: FastingService.iftarDuaa,
+                                  ),
+                                );
+                                if (!context.mounted) return;
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('تم نسخ دعاء الإفطار'),
+                                    duration: Duration(seconds: 1),
+                                  ),
+                                );
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
 
             // 1b. Opt-in Ramadan / Last 10 Nights & Sunnah Fasting Banners
             ValueListenableBuilder<SeasonalToolsState>(

@@ -3,6 +3,7 @@ export 'services/audio_player_service.dart';
 export 'services/ayah_notes_service.dart';
 export 'services/azan_notification_service.dart';
 export 'services/daily_habits_service.dart';
+export 'services/fasting_service.dart';
 export 'services/home_widget_service.dart';
 export 'services/khatma_service.dart';
 export 'services/kids_corner_service.dart';

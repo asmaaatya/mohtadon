@@ -4,6 +4,8 @@ export 'presentation/screens/kids_album_steps_screen.dart';
 export 'presentation/screens/kids_azkar_screen.dart';
 export 'presentation/screens/kids_games_screen.dart';
 export 'presentation/screens/kids_home_screen.dart';
+export 'presentation/screens/kids_prayer_screen.dart';
+export 'presentation/screens/kids_quran_screen.dart';
 export 'presentation/screens/kids_stories_screen.dart';
 export 'presentation/widgets/kids_celebration_widget.dart';
 export 'presentation/widgets/kids_parent_gate_dialog.dart';

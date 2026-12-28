@@ -172,3 +172,49 @@ class KidsAllahNameQuestion extends Equatable {
   @override
   List<Object?> get props => [correctName, clue];
 }
+
+class KidsPrayerDefinition extends Equatable {
+  const KidsPrayerDefinition({
+    required this.key,
+    required this.name,
+    required this.subtitle,
+    required this.emoji,
+    required this.rakaatLabel,
+    required this.accentColor,
+  });
+
+  final String key;
+  final String name;
+  final String subtitle;
+  final String emoji;
+  final String rakaatLabel;
+  final Color accentColor;
+
+  @override
+  List<Object?> get props => [key, name];
+}
+
+class KidsSurahItem extends Equatable {
+  const KidsSurahItem({
+    required this.id,
+    required this.surahNumber,
+    required this.title,
+    required this.emoji,
+    required this.ayatCount,
+    required this.mushafPage,
+    required this.simpleMeaning,
+    required this.accentColor,
+  });
+
+  final String id;
+  final int surahNumber;
+  final String title;
+  final String emoji;
+  final int ayatCount;
+  final int mushafPage;
+  final String simpleMeaning;
+  final Color accentColor;
+
+  @override
+  List<Object?> get props => [id, surahNumber, title, ayatCount];
+}

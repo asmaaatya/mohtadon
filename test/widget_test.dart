@@ -8,6 +8,7 @@ import 'package:mohtadon/core/constants/app_constants.dart';
 import 'package:mohtadon/core/services/audio_player_service.dart';
 import 'package:mohtadon/core/services/ayah_notes_service.dart';
 import 'package:mohtadon/core/services/daily_habits_service.dart';
+import 'package:mohtadon/core/services/fasting_service.dart';
 import 'package:mohtadon/core/services/khatma_service.dart';
 import 'package:mohtadon/core/services/kids_corner_service.dart';
 import 'package:mohtadon/core/services/location_service.dart';
@@ -673,46 +674,161 @@ void main() {
   });
 
   group('PrayerExtrasService (Nawafil & Qada)', () {
-    test('tracks 12-rakaat Rawatib, Qiyam/Witr, and Qada plan with undo', () async {
-      TestWidgetsFlutterBinding.ensureInitialized();
-      SharedPreferences.setMockInitialValues({});
+    test(
+      'tracks 12-rakaat Rawatib, Qiyam/Witr, and Qada plan with undo',
+      () async {
+        TestWidgetsFlutterBinding.ensureInitialized();
+        SharedPreferences.setMockInitialValues({});
 
-      final service = PrayerExtrasService();
-      await service.init();
+        final service = PrayerExtrasService();
+        await service.init();
 
-      final today = DateTime(2026, 12, 28);
-      final todayKey = PrayerExtrasService.dateKeyOf(today);
+        final today = DateTime(2026, 12, 28);
+        final todayKey = PrayerExtrasService.dateKeyOf(today);
 
-      for (final def in PrayerExtrasService.rawatibDefinitions) {
-        await service.toggleNafl(date: today, naflKey: def.key);
-      }
-      expect(service.state.value.rawatibRakaatForDate(todayKey), 12);
+        for (final def in PrayerExtrasService.rawatibDefinitions) {
+          await service.toggleNafl(date: today, naflKey: def.key);
+        }
+        expect(service.state.value.rawatibRakaatForDate(todayKey), 12);
 
-      await service.setQiyamRakaat(date: today, rakaat: 8);
-      await service.setWitrRakaat(date: today, rakaat: 1);
-      expect(service.state.value.qiyamRakaatForDate(todayKey), 8);
-      expect(service.state.value.witrRakaatForDate(todayKey), 1);
+        await service.setQiyamRakaat(date: today, rakaat: 8);
+        await service.setWitrRakaat(date: today, rakaat: 1);
+        expect(service.state.value.qiyamRakaatForDate(todayKey), 8);
+        expect(service.state.value.witrRakaatForDate(todayKey), 1);
 
-      // Qada duration calculator: 3 missed days -> 15 prayers (3 per Fard)
-      await service.addMissedDays(3);
-      expect(service.state.value.totalQadaRemaining, 15);
-      expect(service.state.value.estimatedQadaDaysRemaining, 3);
+        // Qada duration calculator: 3 missed days -> 15 prayers (3 per Fard)
+        await service.addMissedDays(3);
+        expect(service.state.value.totalQadaRemaining, 15);
+        expect(service.state.value.estimatedQadaDaysRemaining, 3);
 
-      // Mark 1 Fajr made up + 1 full day made up
-      await service.markQadaPrayed('fajr');
-      expect(service.state.value.qadaRemaining['fajr'], 2);
-      expect(service.state.value.qadaCompletedTotal, 1);
+        // Mark 1 Fajr made up + 1 full day made up
+        await service.markQadaPrayed('fajr');
+        expect(service.state.value.qadaRemaining['fajr'], 2);
+        expect(service.state.value.qadaCompletedTotal, 1);
 
-      final fullDayCount = await service.markFullDayQada();
-      expect(fullDayCount, 5);
-      expect(service.state.value.totalQadaRemaining, 9);
-      expect(service.state.value.qadaCompletedTotal, 6);
+        final fullDayCount = await service.markFullDayQada();
+        expect(fullDayCount, 5);
+        expect(service.state.value.totalQadaRemaining, 9);
+        expect(service.state.value.qadaCompletedTotal, 6);
 
-      // Undo full day action
-      final undone = await service.undoLastQadaAction();
-      expect(undone, isTrue);
-      expect(service.state.value.totalQadaRemaining, 14);
-      expect(service.state.value.qadaCompletedTotal, 1);
-    });
+        // Undo full day action
+        final undone = await service.undoLastQadaAction();
+        expect(undone, isTrue);
+        expect(service.state.value.totalQadaRemaining, 14);
+        expect(service.state.value.qadaCompletedTotal, 1);
+      },
+    );
+  });
+
+  group('FastingService', () {
+    test(
+      'tracks daily fasting, Qada makeup with undo, and upcoming Sunnah days',
+      () async {
+        TestWidgetsFlutterBinding.ensureInitialized();
+        SharedPreferences.setMockInitialValues({});
+
+        final fasting = FastingService();
+        await fasting.init();
+
+        await fasting.setQadaDays(7);
+        expect(fasting.state.value.qadaRemaining, 7);
+
+        final day = DateTime(2026, 12, 28);
+        await fasting.toggleFastingForDate(date: day, type: FastingType.qada);
+        expect(fasting.state.value.isFastingDate(day), isTrue);
+        expect(fasting.state.value.qadaRemaining, 6);
+        expect(fasting.state.value.qadaCompletedTotal, 1);
+        expect(fasting.state.value.fastedCountInMonth(day), 1);
+
+        // Untoggling restores Qada count cleanly
+        await fasting.toggleFastingForDate(date: day, type: FastingType.qada);
+        expect(fasting.state.value.isFastingDate(day), isFalse);
+        expect(fasting.state.value.qadaRemaining, 7);
+        expect(fasting.state.value.qadaCompletedTotal, 0);
+
+        // 1-tap Qada completion + Undo
+        await fasting.markOneQadaDayDone();
+        expect(fasting.state.value.qadaRemaining, 6);
+        await fasting.undoLastAction();
+        expect(fasting.state.value.qadaRemaining, 7);
+
+        final upcoming = FastingService.upcomingSunnahDays(day, count: 5);
+        expect(upcoming.length, 5);
+      },
+    );
+  });
+
+  group('FastingService', () {
+    test(
+      'tracks daily fasting, Qada makeup with undo, and upcoming Sunnah days',
+      () async {
+        TestWidgetsFlutterBinding.ensureInitialized();
+        SharedPreferences.setMockInitialValues({});
+
+        final fasting = FastingService();
+        await fasting.init();
+
+        await fasting.setQadaDays(7);
+        expect(fasting.state.value.qadaRemaining, 7);
+
+        final day = DateTime(2026, 12, 28);
+        await fasting.toggleFastingForDate(date: day, type: FastingType.qada);
+        expect(fasting.state.value.isFastingDate(day), isTrue);
+        expect(fasting.state.value.qadaRemaining, 6);
+        expect(fasting.state.value.qadaCompletedTotal, 1);
+        expect(fasting.state.value.fastedCountInMonth(day), 1);
+
+        // Untoggling restores Qada count cleanly
+        await fasting.toggleFastingForDate(date: day, type: FastingType.qada);
+        expect(fasting.state.value.isFastingDate(day), isFalse);
+        expect(fasting.state.value.qadaRemaining, 7);
+        expect(fasting.state.value.qadaCompletedTotal, 0);
+
+        // 1-tap Qada completion + Undo
+        await fasting.markOneQadaDayDone();
+        expect(fasting.state.value.qadaRemaining, 6);
+        await fasting.undoLastAction();
+        expect(fasting.state.value.qadaRemaining, 7);
+
+        final upcoming = FastingService.upcomingSunnahDays(day, count: 5);
+        expect(upcoming.length, 5);
+      },
+    );
+  });
+
+  group('Kids Corner Prayer & Quran Tracking', () {
+    test(
+      'tracks kids 5 daily prayers and short surah Quran reading with stars',
+      () async {
+        TestWidgetsFlutterBinding.ensureInitialized();
+        SharedPreferences.setMockInitialValues({});
+
+        final kids = KidsCornerService();
+        await kids.init();
+
+        for (final p in KidsContentData.kidsPrayers) {
+          final marked = await kids.toggleKidsPrayer(
+            prayerKey: p.key,
+            prayerArabicName: p.name,
+          );
+          expect(marked, isTrue);
+        }
+        // 4 prayers * 1 star + 5th prayer bonus 2 stars = 6 stars
+        expect(kids.state.value.todayCompletedPrayers.length, 5);
+        expect(kids.state.value.stars, 6);
+
+        await kids.completeKidsSurah(
+          surahId: 'surah_112',
+          surahTitle: 'سورة الإخلاص',
+          ayatCount: 4,
+        );
+        await kids.logQuickQuranReading(ayatCount: 5, label: '5 آيات');
+        expect(kids.state.value.completedKidsSurahs, contains('surah_112'));
+        expect(kids.state.value.todayQuranAyatCount, 9);
+        expect(kids.state.value.totalQuranSessions, 2);
+        expect(kids.state.value.stars, 9); // 6 + 2 + 1
+        expect(KidsContentData.kidsShortSurahs.length, 10);
+      },
+    );
   });
 }

@@ -13,6 +13,10 @@ class KidsCornerState extends Equatable {
     this.todayDateKey = '',
     this.todayCompletedSteps = const [],
     this.todayCompletedAzkar = const [],
+    this.todayCompletedPrayers = const [],
+    this.todayQuranAyatCount = 0,
+    this.totalQuranSessions = 0,
+    this.completedKidsSurahs = const [],
     this.activeDaysKeys = const [],
     this.completedStoryIds = const [],
     this.weeklyHighlights = const [],
@@ -32,6 +36,10 @@ class KidsCornerState extends Equatable {
       todayDateKey: (json['todayDateKey'] ?? '').toString(),
       todayCompletedSteps: strList('todayCompletedSteps'),
       todayCompletedAzkar: strList('todayCompletedAzkar'),
+      todayCompletedPrayers: strList('todayCompletedPrayers'),
+      todayQuranAyatCount: (json['todayQuranAyatCount'] as num?)?.toInt() ?? 0,
+      totalQuranSessions: (json['totalQuranSessions'] as num?)?.toInt() ?? 0,
+      completedKidsSurahs: strList('completedKidsSurahs'),
       activeDaysKeys: strList('activeDaysKeys'),
       completedStoryIds: strList('completedStoryIds'),
       weeklyHighlights: strList('weeklyHighlights'),
@@ -45,6 +53,10 @@ class KidsCornerState extends Equatable {
   final String todayDateKey;
   final List<String> todayCompletedSteps;
   final List<String> todayCompletedAzkar;
+  final List<String> todayCompletedPrayers;
+  final int todayQuranAyatCount;
+  final int totalQuranSessions;
+  final List<String> completedKidsSurahs;
   final List<String> activeDaysKeys;
   final List<String> completedStoryIds;
   final List<String> weeklyHighlights;
@@ -59,6 +71,10 @@ class KidsCornerState extends Equatable {
     'todayDateKey': todayDateKey,
     'todayCompletedSteps': todayCompletedSteps,
     'todayCompletedAzkar': todayCompletedAzkar,
+    'todayCompletedPrayers': todayCompletedPrayers,
+    'todayQuranAyatCount': todayQuranAyatCount,
+    'totalQuranSessions': totalQuranSessions,
+    'completedKidsSurahs': completedKidsSurahs,
     'activeDaysKeys': activeDaysKeys,
     'completedStoryIds': completedStoryIds,
     'weeklyHighlights': weeklyHighlights,
@@ -72,6 +88,10 @@ class KidsCornerState extends Equatable {
     String? todayDateKey,
     List<String>? todayCompletedSteps,
     List<String>? todayCompletedAzkar,
+    List<String>? todayCompletedPrayers,
+    int? todayQuranAyatCount,
+    int? totalQuranSessions,
+    List<String>? completedKidsSurahs,
     List<String>? activeDaysKeys,
     List<String>? completedStoryIds,
     List<String>? weeklyHighlights,
@@ -84,6 +104,11 @@ class KidsCornerState extends Equatable {
       todayDateKey: todayDateKey ?? this.todayDateKey,
       todayCompletedSteps: todayCompletedSteps ?? this.todayCompletedSteps,
       todayCompletedAzkar: todayCompletedAzkar ?? this.todayCompletedAzkar,
+      todayCompletedPrayers:
+          todayCompletedPrayers ?? this.todayCompletedPrayers,
+      todayQuranAyatCount: todayQuranAyatCount ?? this.todayQuranAyatCount,
+      totalQuranSessions: totalQuranSessions ?? this.totalQuranSessions,
+      completedKidsSurahs: completedKidsSurahs ?? this.completedKidsSurahs,
       activeDaysKeys: activeDaysKeys ?? this.activeDaysKeys,
       completedStoryIds: completedStoryIds ?? this.completedStoryIds,
       weeklyHighlights: weeklyHighlights ?? this.weeklyHighlights,
@@ -99,6 +124,10 @@ class KidsCornerState extends Equatable {
     todayDateKey,
     todayCompletedSteps,
     todayCompletedAzkar,
+    todayCompletedPrayers,
+    todayQuranAyatCount,
+    totalQuranSessions,
+    completedKidsSurahs,
     activeDaysKeys,
     completedStoryIds,
     weeklyHighlights,
@@ -144,6 +173,8 @@ class KidsCornerService {
           todayDateKey: key,
           todayCompletedSteps: const [],
           todayCompletedAzkar: const [],
+          todayCompletedPrayers: const [],
+          todayQuranAyatCount: 0,
           goodThingToday: '',
         ),
       );
@@ -158,6 +189,106 @@ class KidsCornerService {
     final trimmed = name.trim();
     await _persist(
       state.value.copyWith(childName: trimmed.isEmpty ? 'بطل مهتدون' : trimmed),
+    );
+  }
+
+  /// Toggles one of the 5 daily prayers for the child.
+  /// Returns `true` when marked completed (so UI can play a celebration!).
+  Future<bool> toggleKidsPrayer({
+    required String prayerKey,
+    required String prayerArabicName,
+  }) async {
+    await _syncDay();
+    final current = state.value;
+    final key = todayKey();
+    final prayers = List<String>.from(current.todayCompletedPrayers);
+
+    if (prayers.contains(prayerKey)) {
+      prayers.remove(prayerKey);
+      await _persist(current.copyWith(todayCompletedPrayers: prayers));
+      return false;
+    }
+
+    prayers.add(prayerKey);
+    final completedAllFive = prayers.length >= 5;
+    final earnedStars = completedAllFive ? 2 : 1;
+    final activeDays = _addActiveDay(current.activeDaysKeys, key);
+    final highlights = _addHighlight(
+      current.weeklyHighlights,
+      completedAllFive
+          ? 'ما شاء الله! حافظ على صلواته الخمس اليوم 🕌'
+          : 'صلى صلاة $prayerArabicName بفرح والتزام',
+    );
+
+    await _persist(
+      current.copyWith(
+        todayDateKey: key,
+        stars: current.stars + earnedStars,
+        todayCompletedPrayers: prayers,
+        activeDaysKeys: activeDays,
+        weeklyHighlights: highlights,
+      ),
+    );
+    return true;
+  }
+
+  /// Records reading a short Juz Amma surah in Kids Corner.
+  Future<void> completeKidsSurah({
+    required String surahId,
+    required String surahTitle,
+    required int ayatCount,
+  }) async {
+    await _syncDay();
+    final current = state.value;
+    final key = todayKey();
+    final surahs = List<String>.from(current.completedKidsSurahs);
+    final isFirst = !surahs.contains(surahId);
+    if (isFirst) {
+      surahs.add(surahId);
+    }
+
+    final activeDays = _addActiveDay(current.activeDaysKeys, key);
+    final highlights = _addHighlight(
+      current.weeklyHighlights,
+      'قرأ $surahTitle بصوت جميل وتركيز 📖',
+    );
+
+    await _persist(
+      current.copyWith(
+        todayDateKey: key,
+        stars: current.stars + (isFirst ? 2 : 1),
+        todayQuranAyatCount: current.todayQuranAyatCount + ayatCount,
+        totalQuranSessions: current.totalQuranSessions + 1,
+        completedKidsSurahs: surahs,
+        activeDaysKeys: activeDays,
+        weeklyHighlights: highlights,
+      ),
+    );
+  }
+
+  /// Records quick Quran reading (e.g. reading with mom/dad from the Mushaf).
+  Future<void> logQuickQuranReading({
+    required int ayatCount,
+    required String label,
+  }) async {
+    await _syncDay();
+    final current = state.value;
+    final key = todayKey();
+    final activeDays = _addActiveDay(current.activeDaysKeys, key);
+    final highlights = _addHighlight(
+      current.weeklyHighlights,
+      'قرأ من القرآن الكريم اليوم ($label) 🌟',
+    );
+
+    await _persist(
+      current.copyWith(
+        todayDateKey: key,
+        stars: current.stars + (ayatCount >= 10 ? 2 : 1),
+        todayQuranAyatCount: current.todayQuranAyatCount + ayatCount,
+        totalQuranSessions: current.totalQuranSessions + 1,
+        activeDaysKeys: activeDays,
+        weeklyHighlights: highlights,
+      ),
     );
   }
 

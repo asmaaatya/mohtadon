@@ -5,6 +5,7 @@ import 'package:intl/intl.dart' hide TextDirection;
 import 'package:mohtadon/core/services/seasonal_tools_service.dart';
 import 'package:mohtadon/core/services/services_locator.dart';
 import 'package:mohtadon/core/theme/app_color_manager.dart';
+import 'package:mohtadon/features/fasting/fasting.dart';
 
 class HijriCalendarScreen extends StatefulWidget {
   const HijriCalendarScreen({super.key});
@@ -486,6 +487,36 @@ class _HijriCalendarScreenState extends State<HijriCalendarScreen> {
                     ),
                   );
                 },
+              ),
+              SizedBox(height: 14.h),
+              Card(
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16.r),
+                  side: BorderSide(color: primary.withOpacity(0.22)),
+                ),
+                child: ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: primary.withOpacity(0.12),
+                    foregroundColor: primary,
+                    child: const Icon(Icons.nights_stay_rounded),
+                  ),
+                  title: const Text(
+                    'متابعة الصيام وقضاء رمضان',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  subtitle: const Text(
+                    'سجّل صيامك اليومي، أيام القضاء، وتابع الأيام الفاضلة القادمة',
+                  ),
+                  trailing: Icon(Icons.chevron_left_rounded, color: primary),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const FastingScreen(),
+                      ),
+                    );
+                  },
+                ),
               ),
               SizedBox(height: 16.h),
             ],

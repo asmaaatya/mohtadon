@@ -86,6 +86,8 @@ class PrayerTrackerCubit extends Cubit<PrayerTrackerState> {
   bool _initialized = false;
   int _requestSeq = 0;
 
+  String? get todayMaghribRaw => _todayTimings?.maghrib;
+
   static DateTime _stripTime(DateTime dt) =>
       DateTime(dt.year, dt.month, dt.day);
 

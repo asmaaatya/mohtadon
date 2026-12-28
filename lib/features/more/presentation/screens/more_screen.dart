@@ -5,6 +5,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:mohtadon/core/constants/app_constants.dart';
 import 'package:mohtadon/core/services/kids_corner_service.dart';
 import 'package:mohtadon/core/services/services_locator.dart';
+import 'package:mohtadon/features/fasting/fasting.dart';
 import 'package:mohtadon/features/hijri_calendar/hijri_calendar.dart';
 import 'package:mohtadon/features/kids_corner/kids_corner.dart';
 import 'package:mohtadon/features/names_of_allah/names_of_allah.dart';
@@ -63,6 +64,14 @@ class MoreScreen extends StatelessWidget {
         onTap: () => Navigator.of(
           context,
         ).push(MaterialPageRoute<void>(builder: (_) => const ShehadaScreen())),
+      ),
+      _MoreItem(
+        title: 'الصيام',
+        subtitle: 'متابعة الصيام والقضاء والأيام الفاضلة',
+        icon: Icons.nights_stay_rounded,
+        onTap: () => Navigator.of(
+          context,
+        ).push(MaterialPageRoute<void>(builder: (_) => const FastingScreen())),
       ),
       _MoreItem(
         title: 'التقويم الهجري',

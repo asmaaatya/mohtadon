@@ -151,6 +151,18 @@ class QuranDatabaseService {
     return (rows.first['page'] as num?)?.toInt() ?? 1;
   }
 
+  /// Returns all Ayat belonging to [surahNumber] (1..114) in order.
+  Future<List<QuranAyaModel>> getSurahAyat(int surahNumber) async {
+    final db = await _openDatabase();
+    final rows = await db.query(
+      'quran',
+      where: 'sora = ?',
+      whereArgs: [surahNumber],
+      orderBy: 'aya_no ASC',
+    );
+    return rows.map(QuranAyaModel.fromMap).toList();
+  }
+
   Future<void> close() async {
     await _db?.close();
     _db = null;

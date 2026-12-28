@@ -6,6 +6,8 @@ import 'package:mohtadon/core/theme/app_color_manager.dart';
 import 'package:mohtadon/features/kids_corner/presentation/screens/kids_album_steps_screen.dart';
 import 'package:mohtadon/features/kids_corner/presentation/screens/kids_azkar_screen.dart';
 import 'package:mohtadon/features/kids_corner/presentation/screens/kids_games_screen.dart';
+import 'package:mohtadon/features/kids_corner/presentation/screens/kids_prayer_screen.dart';
+import 'package:mohtadon/features/kids_corner/presentation/screens/kids_quran_screen.dart';
 import 'package:mohtadon/features/kids_corner/presentation/screens/kids_stories_screen.dart';
 import 'package:mohtadon/features/kids_corner/presentation/widgets/kids_parent_gate_dialog.dart';
 import 'package:mohtadon/features/kids_corner/presentation/widgets/kids_weekly_certificate_dialog.dart';
@@ -178,7 +180,7 @@ class KidsHomeScreen extends StatelessWidget {
                   ),
                   SizedBox(height: 20.h),
 
-                  // 4 Big Kid-Friendly Tiles
+                  // 6 Big Kid-Friendly Tiles (Prayers, Quran, Azkar, Stories, Album, Games)
                   GridView.count(
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
@@ -187,6 +189,31 @@ class KidsHomeScreen extends StatelessWidget {
                     mainAxisSpacing: 14.h,
                     childAspectRatio: 0.96,
                     children: [
+                      _KidsSectionCard(
+                        emoji: '🕌',
+                        title: 'صلواتي اليوم',
+                        subtitle:
+                            '${state.todayCompletedPrayers.length} / 5 صلوات اليوم ⭐',
+                        color: const Color(0xFF148BA1),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const KidsPrayerScreen(),
+                          ),
+                        ),
+                      ),
+                      _KidsSectionCard(
+                        emoji: '📖',
+                        title: 'قرآني الصغير',
+                        subtitle: state.todayQuranAyatCount > 0
+                            ? 'قرأت ${state.todayQuranAyatCount} آية اليوم 🌟'
+                            : 'سور قصيرة وورد القرآن',
+                        color: const Color(0xFF2EC4B6),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const KidsQuranScreen(),
+                          ),
+                        ),
+                      ),
                       _KidsSectionCard(
                         emoji: '🎤',
                         title: 'أذكاري بصوتي',
@@ -199,7 +226,7 @@ class KidsHomeScreen extends StatelessWidget {
                         ),
                       ),
                       _KidsSectionCard(
-                        emoji: '📖',
+                        emoji: '📚',
                         title: 'قصصي الحلوة',
                         subtitle: 'قصص أنبياء ولماذا؟ تفاعلية',
                         color: const Color(0xFF39A978),
@@ -213,7 +240,7 @@ class KidsHomeScreen extends StatelessWidget {
                         emoji: '🌈',
                         title: 'خطواتي وألبومي',
                         subtitle: 'خطوات صغيرة وألبوم السماء',
-                        color: const Color(0xFF148BA1),
+                        color: const Color(0xFF2B8CBE),
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute<void>(
                             builder: (_) => const KidsAlbumStepsScreen(),
