@@ -15,6 +15,7 @@ Future<void> main() async {
   await di<AyahNotesService>().init();
   await di<OfflineAudioService>().init();
   await di<PrayerSettingsService>().init();
+  await di<PrayerExtrasService>().init();
   await di<SeasonalToolsService>().init();
   await di<KidsCornerService>().init();
   await HomeWidgetService.init();

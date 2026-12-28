@@ -34,6 +34,9 @@ class ServicesLocator {
         PrayerSettingsService.new,
       );
     }
+    if (!di.isRegistered<PrayerExtrasService>()) {
+      di.registerLazySingleton<PrayerExtrasService>(PrayerExtrasService.new);
+    }
     if (!di.isRegistered<SeasonalToolsService>()) {
       di.registerLazySingleton<SeasonalToolsService>(SeasonalToolsService.new);
     }

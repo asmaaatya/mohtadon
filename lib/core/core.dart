@@ -8,6 +8,7 @@ export 'services/khatma_service.dart';
 export 'services/kids_corner_service.dart';
 export 'services/location_service.dart';
 export 'services/offline_audio_service.dart';
+export 'services/prayer_extras_service.dart';
 export 'services/prayer_settings_service.dart';
 export 'services/prayer_timings_cache.dart';
 export 'services/quran_database_service.dart';

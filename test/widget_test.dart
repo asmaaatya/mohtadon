@@ -12,6 +12,7 @@ import 'package:mohtadon/core/services/khatma_service.dart';
 import 'package:mohtadon/core/services/kids_corner_service.dart';
 import 'package:mohtadon/core/services/location_service.dart';
 import 'package:mohtadon/core/services/offline_audio_service.dart';
+import 'package:mohtadon/core/services/prayer_extras_service.dart';
 import 'package:mohtadon/core/services/prayer_settings_service.dart';
 import 'package:mohtadon/core/services/prayer_timings_cache.dart';
 import 'package:mohtadon/core/services/seasonal_tools_service.dart';
@@ -621,6 +622,97 @@ void main() {
         ),
       );
       expect(find.byType(AzkarZekrText), findsOneWidget);
+    });
+  });
+
+  group('PrayerExtrasService (Nawafil & Qada)', () {
+    test(
+      'tracks 12-rakaat Rawatib, Qiyam/Witr, and Qada plan with undo',
+      () async {
+        TestWidgetsFlutterBinding.ensureInitialized();
+        SharedPreferences.setMockInitialValues({});
+
+        final service = PrayerExtrasService();
+        await service.init();
+
+        final today = DateTime(2026, 12, 28);
+        final todayKey = PrayerExtrasService.dateKeyOf(today);
+
+        for (final def in PrayerExtrasService.rawatibDefinitions) {
+          await service.toggleNafl(date: today, naflKey: def.key);
+        }
+        expect(service.state.value.rawatibRakaatForDate(todayKey), 12);
+
+        await service.setQiyamRakaat(date: today, rakaat: 8);
+        await service.setWitrRakaat(date: today, rakaat: 1);
+        expect(service.state.value.qiyamRakaatForDate(todayKey), 8);
+        expect(service.state.value.witrRakaatForDate(todayKey), 1);
+
+        // Qada duration calculator: 3 missed days -> 15 prayers (3 per Fard)
+        await service.addMissedDays(3);
+        expect(service.state.value.totalQadaRemaining, 15);
+        expect(service.state.value.estimatedQadaDaysRemaining, 3);
+
+        // Mark 1 Fajr made up + 1 full day made up
+        await service.markQadaPrayed('fajr');
+        expect(service.state.value.qadaRemaining['fajr'], 2);
+        expect(service.state.value.qadaCompletedTotal, 1);
+
+        final fullDayCount = await service.markFullDayQada();
+        expect(fullDayCount, 5);
+        expect(service.state.value.totalQadaRemaining, 9);
+        expect(service.state.value.qadaCompletedTotal, 6);
+
+        // Undo full day action
+        final undone = await service.undoLastQadaAction();
+        expect(undone, isTrue);
+        expect(service.state.value.totalQadaRemaining, 14);
+        expect(service.state.value.qadaCompletedTotal, 1);
+      },
+    );
+  });
+
+  group('PrayerExtrasService (Nawafil & Qada)', () {
+    test('tracks 12-rakaat Rawatib, Qiyam/Witr, and Qada plan with undo', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      SharedPreferences.setMockInitialValues({});
+
+      final service = PrayerExtrasService();
+      await service.init();
+
+      final today = DateTime(2026, 12, 28);
+      final todayKey = PrayerExtrasService.dateKeyOf(today);
+
+      for (final def in PrayerExtrasService.rawatibDefinitions) {
+        await service.toggleNafl(date: today, naflKey: def.key);
+      }
+      expect(service.state.value.rawatibRakaatForDate(todayKey), 12);
+
+      await service.setQiyamRakaat(date: today, rakaat: 8);
+      await service.setWitrRakaat(date: today, rakaat: 1);
+      expect(service.state.value.qiyamRakaatForDate(todayKey), 8);
+      expect(service.state.value.witrRakaatForDate(todayKey), 1);
+
+      // Qada duration calculator: 3 missed days -> 15 prayers (3 per Fard)
+      await service.addMissedDays(3);
+      expect(service.state.value.totalQadaRemaining, 15);
+      expect(service.state.value.estimatedQadaDaysRemaining, 3);
+
+      // Mark 1 Fajr made up + 1 full day made up
+      await service.markQadaPrayed('fajr');
+      expect(service.state.value.qadaRemaining['fajr'], 2);
+      expect(service.state.value.qadaCompletedTotal, 1);
+
+      final fullDayCount = await service.markFullDayQada();
+      expect(fullDayCount, 5);
+      expect(service.state.value.totalQadaRemaining, 9);
+      expect(service.state.value.qadaCompletedTotal, 6);
+
+      // Undo full day action
+      final undone = await service.undoLastQadaAction();
+      expect(undone, isTrue);
+      expect(service.state.value.totalQadaRemaining, 14);
+      expect(service.state.value.qadaCompletedTotal, 1);
     });
   });
 }
