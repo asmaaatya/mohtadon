@@ -5,7 +5,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mohtadon/core/constants/app_constants.dart';
 import 'package:mohtadon/features/hadith/data/models/hadith_models.dart';
-import 'package:mohtadon/features/hadith/presentation/controllers/hadith_cubit.dart';
+import 'package:mohtadon/features/hadith/presentation/bloc/hadith_bloc.dart';
 import 'package:share_plus/share_plus.dart';
 
 class HadithListScreen extends StatelessWidget {
@@ -22,16 +22,18 @@ class HadithListScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final primary = Theme.of(context).primaryColor;
     return BlocProvider(
-      create: (_) => HadithCubit()
-        ..loadChapterHadiths(
-          bookSlug: book.slug,
-          chapterNumber: chapter.chapterNumber,
+      create: (_) => HadithBloc()
+        ..add(
+          HadithChapterItemsRequested(
+            bookSlug: book.slug,
+            chapterNumber: chapter.chapterNumber,
+          ),
         ),
       child: Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
           appBar: AppBar(title: Text(chapter.chapterArabic)),
-          body: BlocBuilder<HadithCubit, HadithState>(
+          body: BlocBuilder<HadithBloc, HadithState>(
             builder: (context, state) {
               if (state.isLoading) {
                 return const Center(child: CircularProgressIndicator());
@@ -46,11 +48,12 @@ class HadithListScreen extends StatelessWidget {
                         Text(state.errorMessage!, textAlign: TextAlign.center),
                         SizedBox(height: 14.h),
                         ElevatedButton(
-                          onPressed: () =>
-                              context.read<HadithCubit>().loadChapterHadiths(
-                                bookSlug: book.slug,
-                                chapterNumber: chapter.chapterNumber,
-                              ),
+                          onPressed: () => context.read<HadithBloc>().add(
+                            HadithChapterItemsRequested(
+                              bookSlug: book.slug,
+                              chapterNumber: chapter.chapterNumber,
+                            ),
+                          ),
                           child: const Text('إعادة المحاولة'),
                         ),
                       ],

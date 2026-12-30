@@ -12,7 +12,7 @@ struct Provider: TimelineProvider {
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> ()) {
-        let sharedDefaults = UserDefaults(suiteName: "group.com.example.mohtadon")
+        let sharedDefaults = UserDefaults(suiteName: "group.com.mohtadon.app")
         
         let name = sharedDefaults?.string(forKey: "next_prayer_name") ?? "غير محدد"
         let time = sharedDefaults?.string(forKey: "next_prayer_time") ?? "--:--"

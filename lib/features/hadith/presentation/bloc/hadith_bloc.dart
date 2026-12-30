@@ -4,6 +4,53 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mohtadon/core/constants/app_constants.dart';
 import 'package:mohtadon/features/hadith/data/models/hadith_models.dart';
 
+sealed class HadithEvent extends Equatable {
+  const HadithEvent();
+
+  @override
+  List<Object?> get props => [];
+}
+
+final class HadithChaptersRequested extends HadithEvent {
+  const HadithChaptersRequested(this.bookSlug);
+
+  final String bookSlug;
+
+  @override
+  List<Object?> get props => [bookSlug];
+}
+
+final class HadithChaptersSearched extends HadithEvent {
+  const HadithChaptersSearched(this.query);
+
+  final String query;
+
+  @override
+  List<Object?> get props => [query];
+}
+
+final class HadithChapterItemsRequested extends HadithEvent {
+  const HadithChapterItemsRequested({
+    required this.bookSlug,
+    required this.chapterNumber,
+  });
+
+  final String bookSlug;
+  final int chapterNumber;
+
+  @override
+  List<Object?> get props => [bookSlug, chapterNumber];
+}
+
+final class HadithsSearched extends HadithEvent {
+  const HadithsSearched(this.query);
+
+  final String query;
+
+  @override
+  List<Object?> get props => [query];
+}
+
 class HadithState extends Equatable {
   const HadithState({
     this.allChapters = const [],
@@ -50,16 +97,24 @@ class HadithState extends Equatable {
   ];
 }
 
-class HadithCubit extends Cubit<HadithState> {
-  HadithCubit({Dio? dio}) : _dio = dio ?? Dio(), super(const HadithState());
+class HadithBloc extends Bloc<HadithEvent, HadithState> {
+  HadithBloc({Dio? dio}) : _dio = dio ?? Dio(), super(const HadithState()) {
+    on<HadithChaptersRequested>(_onChaptersRequested);
+    on<HadithChaptersSearched>(_onChaptersSearched);
+    on<HadithChapterItemsRequested>(_onChapterItemsRequested);
+    on<HadithsSearched>(_onHadithsSearched);
+  }
 
   final Dio _dio;
 
-  Future<void> loadBookChapters(String bookSlug) async {
+  Future<void> _onChaptersRequested(
+    HadithChaptersRequested event,
+    Emitter<HadithState> emit,
+  ) async {
     emit(state.copyWith(isLoading: true));
     try {
       final response = await _dio.get<Map<String, dynamic>>(
-        'https://www.hadithapi.com/api/$bookSlug/chapters',
+        'https://www.hadithapi.com/api/${event.bookSlug}/chapters',
         queryParameters: {'apiKey': AppConstants.hadithApiKey},
       );
       final rawList = response.data?['chapters'] as List<dynamic>? ?? const [];
@@ -85,8 +140,11 @@ class HadithCubit extends Cubit<HadithState> {
     }
   }
 
-  void searchChapters(String query) {
-    final trimmed = query.trim();
+  void _onChaptersSearched(
+    HadithChaptersSearched event,
+    Emitter<HadithState> emit,
+  ) {
+    final trimmed = event.query.trim();
     if (trimmed.isEmpty) {
       emit(state.copyWith(filteredChapters: state.allChapters));
       return;
@@ -97,18 +155,18 @@ class HadithCubit extends Cubit<HadithState> {
     emit(state.copyWith(filteredChapters: filtered));
   }
 
-  Future<void> loadChapterHadiths({
-    required String bookSlug,
-    required int chapterNumber,
-  }) async {
+  Future<void> _onChapterItemsRequested(
+    HadithChapterItemsRequested event,
+    Emitter<HadithState> emit,
+  ) async {
     emit(state.copyWith(isLoading: true));
     try {
       final response = await _dio.get<Map<String, dynamic>>(
         'https://www.hadithapi.com/api/hadiths',
         queryParameters: {
           'apiKey': AppConstants.hadithApiKey,
-          'book': bookSlug,
-          'chapter': chapterNumber,
+          'book': event.bookSlug,
+          'chapter': event.chapterNumber,
           'paginate': 100,
         },
       );
@@ -136,8 +194,8 @@ class HadithCubit extends Cubit<HadithState> {
     }
   }
 
-  void searchHadiths(String query) {
-    final trimmed = query.trim();
+  void _onHadithsSearched(HadithsSearched event, Emitter<HadithState> emit) {
+    final trimmed = event.query.trim();
     if (trimmed.isEmpty) {
       emit(state.copyWith(filteredHadiths: state.allHadiths));
       return;

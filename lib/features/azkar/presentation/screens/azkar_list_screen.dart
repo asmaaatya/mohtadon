@@ -8,7 +8,7 @@ import 'package:mohtadon/core/services/services_locator.dart';
 import 'package:mohtadon/core/theme/app_color_manager.dart';
 import 'package:mohtadon/features/azkar/data/models/azkar_models.dart';
 import 'package:mohtadon/features/azkar/data/services/azkar_audio_service.dart';
-import 'package:mohtadon/features/azkar/presentation/controllers/azkar_cubit.dart';
+import 'package:mohtadon/features/azkar/presentation/bloc/azkar_bloc.dart';
 import 'package:mohtadon/features/azkar/presentation/screens/azkar_details_screen.dart';
 import 'package:mohtadon/features/azkar/presentation/widgets/azkar_islamic_background.dart';
 import 'package:mohtadon/features/sebha/sebha.dart';
@@ -95,7 +95,7 @@ class _AzkarListScreenState extends State<AzkarListScreen> {
     final habits = di<DailyHabitsService>();
 
     return BlocProvider(
-      create: (_) => AzkarCubit()..loadAzkar(),
+      create: (_) => AzkarBloc()..add(const AzkarLoaded()),
       child: Builder(
         builder: (context) {
           return Directionality(
@@ -113,7 +113,8 @@ class _AzkarListScreenState extends State<AzkarListScreen> {
                           hintStyle: TextStyle(color: Colors.white70),
                           border: InputBorder.none,
                         ),
-                        onChanged: context.read<AzkarCubit>().search,
+                        onChanged: (q) =>
+                            context.read<AzkarBloc>().add(AzkarSearched(q)),
                       )
                     : const Text('الأذكار'),
                 actions: [
@@ -125,7 +126,9 @@ class _AzkarListScreenState extends State<AzkarListScreen> {
                         _showSearch = !_showSearch;
                         if (!_showSearch) {
                           _searchController.clear();
-                          context.read<AzkarCubit>().search('');
+                          context.read<AzkarBloc>().add(
+                            const AzkarSearched(''),
+                          );
                         }
                       });
                     },
@@ -133,7 +136,7 @@ class _AzkarListScreenState extends State<AzkarListScreen> {
                 ],
               ),
               body: AzkarIslamicBackground(
-                child: BlocBuilder<AzkarCubit, AzkarState>(
+                child: BlocBuilder<AzkarBloc, AzkarState>(
                   builder: (context, state) {
                     final isSearching = state.searchQuery.isNotEmpty;
 

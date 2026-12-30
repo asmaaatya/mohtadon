@@ -10,7 +10,7 @@ import 'package:mohtadon/core/services/prayer_settings_service.dart';
 import 'package:mohtadon/core/services/services_locator.dart';
 import 'package:mohtadon/core/theme/app_color_manager.dart';
 import 'package:mohtadon/core/widgets/app_shimmer.dart';
-import 'package:mohtadon/features/prayer_tracker/presentation/controllers/prayer_tracker_cubit.dart';
+import 'package:mohtadon/features/prayer_tracker/presentation/bloc/prayer_tracker_bloc.dart';
 import 'package:mohtadon/features/prayer_tracker/presentation/screens/prayer_settings_screen.dart';
 import 'package:mohtadon/features/prayer_tracker/presentation/widgets/nawafil_tab_view.dart';
 import 'package:mohtadon/features/prayer_tracker/presentation/widgets/qada_tab_view.dart';
@@ -32,14 +32,14 @@ class PrayerTrackerScreen extends StatefulWidget {
 }
 
 class _PrayerTrackerScreenState extends State<PrayerTrackerScreen> {
-  late final PrayerTrackerCubit _cubit;
+  late final PrayerTrackerBloc _bloc;
 
   @override
   void initState() {
     super.initState();
-    _cubit = PrayerTrackerCubit();
+    _bloc = PrayerTrackerBloc();
     if (widget.isActive) {
-      unawaited(_cubit.init());
+      _bloc.add(const PrayerTrackerInitialized());
     }
   }
 
@@ -47,14 +47,20 @@ class _PrayerTrackerScreenState extends State<PrayerTrackerScreen> {
   void didUpdateWidget(covariant PrayerTrackerScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!oldWidget.isActive && widget.isActive) {
-      unawaited(_cubit.onTabVisible());
+      _bloc.add(const PrayerTrackerTabVisible());
     }
   }
 
   @override
   void dispose() {
-    unawaited(_cubit.close());
+    unawaited(_bloc.close());
     super.dispose();
+  }
+
+  Future<void> _rescheduleAzan() {
+    final completer = Completer<void>();
+    _bloc.add(PrayerTrackerAzanRescheduled(completer: completer));
+    return completer.future;
   }
 
   @override
@@ -64,7 +70,7 @@ class _PrayerTrackerScreenState extends State<PrayerTrackerScreen> {
     final todayClean = DateTime(today.year, today.month, today.day);
 
     return BlocProvider.value(
-      value: _cubit,
+      value: _bloc,
       child: DefaultTabController(
         length: 3,
         initialIndex: widget.initialTabIndex.clamp(0, 2),
@@ -82,7 +88,7 @@ class _PrayerTrackerScreenState extends State<PrayerTrackerScreen> {
                     Navigator.of(context).push(
                       MaterialPageRoute<void>(
                         builder: (_) => PrayerSettingsScreen(
-                          onSettingsChanged: _cubit.rescheduleAzan,
+                          onSettingsChanged: _rescheduleAzan,
                         ),
                       ),
                     );
@@ -97,7 +103,7 @@ class _PrayerTrackerScreenState extends State<PrayerTrackerScreen> {
                 ],
               ),
             ),
-            body: BlocBuilder<PrayerTrackerCubit, PrayerTrackerState>(
+            body: BlocBuilder<PrayerTrackerBloc, PrayerTrackerState>(
               builder: (context, state) {
                 return TabBarView(
                   children: [
@@ -113,7 +119,8 @@ class _PrayerTrackerScreenState extends State<PrayerTrackerScreen> {
                     // Tab 2: Nawafil (12 Rakaat Rawatib + Duha + Qiyam + Witr)
                     NawafilTabView(
                       selectedDate: state.selectedDate,
-                      onResetToToday: () => _cubit.selectDate(DateTime.now()),
+                      onResetToToday: () =>
+                          _bloc.add(PrayerTrackerDateSelected(DateTime.now())),
                     ),
 
                     // Tab 3: Qada (Missed Prayers Makeup Plan)
@@ -144,8 +151,17 @@ class _PrayerTrackerScreenState extends State<PrayerTrackerScreen> {
 
     return RefreshIndicator(
       color: primary,
-      onRefresh: () =>
-          _cubit.selectDate(state.selectedDate, forceRefresh: true),
+      onRefresh: () {
+        final completer = Completer<void>();
+        _bloc.add(
+          PrayerTrackerDateSelected(
+            state.selectedDate,
+            forceRefresh: true,
+            completer: completer,
+          ),
+        );
+        return completer.future;
+      },
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsets.all(16.w),
@@ -229,7 +245,8 @@ class _PrayerTrackerScreenState extends State<PrayerTrackerScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 IconButton(
-                  onPressed: () => _cubit.shiftWeek(-1),
+                  onPressed: () =>
+                      _bloc.add(const PrayerTrackerWeekShifted(-1)),
                   icon: const Icon(Icons.chevron_left_rounded),
                 ),
                 Text(
@@ -240,7 +257,7 @@ class _PrayerTrackerScreenState extends State<PrayerTrackerScreen> {
                   ),
                 ),
                 IconButton(
-                  onPressed: () => _cubit.shiftWeek(1),
+                  onPressed: () => _bloc.add(const PrayerTrackerWeekShifted(1)),
                   icon: const Icon(Icons.chevron_right_rounded),
                 ),
               ],
@@ -262,7 +279,7 @@ class _PrayerTrackerScreenState extends State<PrayerTrackerScreen> {
 
                 return Expanded(
                   child: GestureDetector(
-                    onTap: () => _cubit.selectDate(day),
+                    onTap: () => _bloc.add(PrayerTrackerDateSelected(day)),
                     child: Container(
                       margin: EdgeInsets.symmetric(horizontal: 2.w),
                       padding: EdgeInsets.symmetric(vertical: 10.h),
@@ -336,9 +353,11 @@ class _PrayerTrackerScreenState extends State<PrayerTrackerScreen> {
                     ),
                     SizedBox(height: 14.h),
                     FilledButton.icon(
-                      onPressed: () => _cubit.selectDate(
-                        state.selectedDate,
-                        forceRefresh: true,
+                      onPressed: () => _bloc.add(
+                        PrayerTrackerDateSelected(
+                          state.selectedDate,
+                          forceRefresh: true,
+                        ),
                       ),
                       icon: const Icon(Icons.refresh_rounded),
                       label: const Text('إعادة المحاولة'),
@@ -353,7 +372,7 @@ class _PrayerTrackerScreenState extends State<PrayerTrackerScreen> {
                   child: InkWell(
                     onTap: () {
                       if (salah.isEditable) {
-                        _cubit.togglePrayer(salah.key);
+                        _bloc.add(PrayerTrackerPrayerToggled(salah.key));
                       } else {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
@@ -509,7 +528,7 @@ class _PrayerTrackerScreenState extends State<PrayerTrackerScreen> {
                                 onPressed: () async {
                                   final svc = di<PrayerSettingsService>();
                                   await svc.cyclePrayerMode(salah.key);
-                                  await _cubit.rescheduleAzan();
+                                  await _rescheduleAzan();
                                   if (!context.mounted) return;
                                   final nextMode = svc.state.value.modeFor(
                                     salah.key,
@@ -551,7 +570,8 @@ class _PrayerTrackerScreenState extends State<PrayerTrackerScreen> {
                 ),
                 value: state.azanEnabled,
                 activeThumbColor: primary,
-                onChanged: _cubit.toggleAzanNotifications,
+                onChanged: (enabled) =>
+                    _bloc.add(PrayerTrackerAzanToggled(enabled: enabled)),
               ),
             ),
           ],

@@ -4,7 +4,7 @@ class HomeWidgetService {
   static const String androidWidgetName = 'NextPrayerWidgetProvider';
   static const String androidDailyWidgetName = 'DailyInspirationWidgetProvider';
   static const String iosWidgetName = 'PrayerWidget';
-  static const String groupId = 'group.com.example.mohtadon';
+  static const String groupId = 'group.com.mohtadon.app';
 
   /// Initializes the Home Widget service, especially setting up the App Group for iOS.
   static Future<void> init() async {

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:mohtadon/features/reciters/presentation/controllers/reciters_cubit.dart';
+import 'package:mohtadon/features/reciters/presentation/bloc/reciters_bloc.dart';
 import 'package:mohtadon/features/reciters/presentation/screens/reciter_surahs_screen.dart';
 
 class RecitersScreen extends StatefulWidget {
@@ -25,7 +25,7 @@ class _RecitersScreenState extends State<RecitersScreen> {
   Widget build(BuildContext context) {
     final primary = Theme.of(context).primaryColor;
     return BlocProvider(
-      create: (_) => RecitersCubit()..loadReciters(),
+      create: (_) => RecitersBloc()..add(const RecitersRequested()),
       child: Builder(
         builder: (context) {
           return Directionality(
@@ -43,7 +43,9 @@ class _RecitersScreenState extends State<RecitersScreen> {
                           hintStyle: TextStyle(color: Colors.white70),
                           border: InputBorder.none,
                         ),
-                        onChanged: context.read<RecitersCubit>().search,
+                        onChanged: (q) => context.read<RecitersBloc>().add(
+                          RecitersSearched(q),
+                        ),
                       )
                     : const Text('القرّاء'),
                 actions: [
@@ -54,14 +56,16 @@ class _RecitersScreenState extends State<RecitersScreen> {
                         _showSearch = !_showSearch;
                         if (!_showSearch) {
                           _searchController.clear();
-                          context.read<RecitersCubit>().search('');
+                          context.read<RecitersBloc>().add(
+                            const RecitersSearched(''),
+                          );
                         }
                       });
                     },
                   ),
                 ],
               ),
-              body: BlocBuilder<RecitersCubit, RecitersState>(
+              body: BlocBuilder<RecitersBloc, RecitersState>(
                 builder: (context, state) {
                   if (state.isLoading) {
                     return const Center(child: CircularProgressIndicator());
@@ -85,9 +89,9 @@ class _RecitersScreenState extends State<RecitersScreen> {
                             ),
                             SizedBox(height: 16.h),
                             ElevatedButton(
-                              onPressed: () => context
-                                  .read<RecitersCubit>()
-                                  .loadReciters(forceRefresh: true),
+                              onPressed: () => context.read<RecitersBloc>().add(
+                                const RecitersRequested(forceRefresh: true),
+                              ),
                               child: const Text('إعادة المحاولة'),
                             ),
                           ],

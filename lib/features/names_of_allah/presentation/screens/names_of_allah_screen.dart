@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:mohtadon/features/names_of_allah/presentation/controllers/names_of_allah_cubit.dart';
+import 'package:mohtadon/features/names_of_allah/presentation/bloc/names_of_allah_bloc.dart';
 import 'package:mohtadon/features/names_of_allah/presentation/screens/name_meaning_screen.dart';
 
 class NamesOfAllahScreen extends StatefulWidget {
@@ -26,7 +26,7 @@ class _NamesOfAllahScreenState extends State<NamesOfAllahScreen> {
   Widget build(BuildContext context) {
     final primary = Theme.of(context).primaryColor;
     return BlocProvider(
-      create: (_) => NamesOfAllahCubit()..loadNames(),
+      create: (_) => NamesOfAllahBloc()..add(const NamesOfAllahLoaded()),
       child: Builder(
         builder: (context) {
           return Directionality(
@@ -44,7 +44,9 @@ class _NamesOfAllahScreenState extends State<NamesOfAllahScreen> {
                           hintStyle: TextStyle(color: Colors.white70),
                           border: InputBorder.none,
                         ),
-                        onChanged: context.read<NamesOfAllahCubit>().search,
+                        onChanged: (q) => context.read<NamesOfAllahBloc>().add(
+                          NamesOfAllahSearched(q),
+                        ),
                       )
                     : const Text('أسماء الله الحسنى'),
                 actions: [
@@ -55,14 +57,16 @@ class _NamesOfAllahScreenState extends State<NamesOfAllahScreen> {
                         _showSearch = !_showSearch;
                         if (!_showSearch) {
                           _searchController.clear();
-                          context.read<NamesOfAllahCubit>().search('');
+                          context.read<NamesOfAllahBloc>().add(
+                            const NamesOfAllahSearched(''),
+                          );
                         }
                       });
                     },
                   ),
                 ],
               ),
-              body: BlocBuilder<NamesOfAllahCubit, NamesOfAllahState>(
+              body: BlocBuilder<NamesOfAllahBloc, NamesOfAllahState>(
                 builder: (context, state) {
                   if (state.isLoading) {
                     return const Center(child: CircularProgressIndicator());

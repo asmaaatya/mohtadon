@@ -35,6 +35,35 @@ Map<int, Map<int, String>> _parseTafseerBySura(String raw) {
   return result;
 }
 
+sealed class TafseerEvent extends Equatable {
+  const TafseerEvent();
+
+  @override
+  List<Object?> get props => [];
+}
+
+final class TafseerSurahsLoaded extends TafseerEvent {
+  const TafseerSurahsLoaded();
+}
+
+final class TafseerSurahsSearched extends TafseerEvent {
+  const TafseerSurahsSearched(this.query);
+
+  final String query;
+
+  @override
+  List<Object?> get props => [query];
+}
+
+final class TafseerSurahRequested extends TafseerEvent {
+  const TafseerSurahRequested(this.surah);
+
+  final TafseerSurahModel surah;
+
+  @override
+  List<Object?> get props => [surah.id];
+}
+
 class TafseerState extends Equatable {
   const TafseerState({
     this.allSurahs = const [],
@@ -81,13 +110,20 @@ class TafseerState extends Equatable {
   ];
 }
 
-class TafseerCubit extends Cubit<TafseerState> {
-  TafseerCubit() : super(const TafseerState());
+class TafseerBloc extends Bloc<TafseerEvent, TafseerState> {
+  TafseerBloc() : super(const TafseerState()) {
+    on<TafseerSurahsLoaded>(_onSurahsLoaded);
+    on<TafseerSurahsSearched>(_onSurahsSearched);
+    on<TafseerSurahRequested>(_onSurahRequested);
+  }
 
   static List<TafseerSurahModel>? _cachedSurahs;
   static Map<int, Map<int, String>>? _cachedTafseer;
 
-  Future<void> loadSurahs() async {
+  Future<void> _onSurahsLoaded(
+    TafseerSurahsLoaded event,
+    Emitter<TafseerState> emit,
+  ) async {
     if (_cachedSurahs != null) {
       emit(
         state.copyWith(
@@ -121,8 +157,11 @@ class TafseerCubit extends Cubit<TafseerState> {
     }
   }
 
-  void searchSurahs(String query) {
-    final trimmed = query.trim();
+  void _onSurahsSearched(
+    TafseerSurahsSearched event,
+    Emitter<TafseerState> emit,
+  ) {
+    final trimmed = event.query.trim();
     if (trimmed.isEmpty) {
       emit(state.copyWith(filteredSurahs: state.allSurahs));
       return;
@@ -133,7 +172,11 @@ class TafseerCubit extends Cubit<TafseerState> {
     emit(state.copyWith(filteredSurahs: filtered));
   }
 
-  Future<void> loadSurahTafseer(TafseerSurahModel surah) async {
+  Future<void> _onSurahRequested(
+    TafseerSurahRequested event,
+    Emitter<TafseerState> emit,
+  ) async {
+    final surah = event.surah;
     emit(state.copyWith(isLoadingTafseer: true, currentSurahTafseer: const []));
     try {
       if (_cachedTafseer == null) {

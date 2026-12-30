@@ -1,4 +1,4 @@
-package com.example.mohtadon
+package com.mohtadon.app
 
 import io.flutter.embedding.android.FlutterActivity
 

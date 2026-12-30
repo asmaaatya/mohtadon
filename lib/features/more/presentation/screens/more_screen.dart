@@ -1,7 +1,7 @@
-import 'package:essam_shared/essam_shared.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:mohtadon/core/bloc/theme_bloc.dart';
 import 'package:mohtadon/core/constants/app_constants.dart';
 import 'package:mohtadon/core/services/kids_corner_service.dart';
 import 'package:mohtadon/core/services/services_locator.dart';
@@ -120,7 +120,7 @@ class MoreScreen extends StatelessWidget {
           automaticallyImplyLeading: false,
           title: const Text('المزيد'),
           actions: [
-            BlocBuilder<AppThemeCubit, AppThemeState>(
+            BlocBuilder<ThemeBloc, ThemeState>(
               builder: (context, state) {
                 return IconButton(
                   tooltip: state.isDark ? 'الوضع النهاري' : 'الوضع الليلي',
@@ -130,7 +130,7 @@ class MoreScreen extends StatelessWidget {
                         : Icons.dark_mode_rounded,
                   ),
                   onPressed: () {
-                    context.read<AppThemeCubit>().toggleTheme();
+                    context.read<ThemeBloc>().add(const ThemeToggled());
                   },
                 );
               },

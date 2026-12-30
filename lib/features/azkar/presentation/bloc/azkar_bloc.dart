@@ -5,6 +5,26 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mohtadon/features/azkar/data/models/azkar_models.dart';
 
+sealed class AzkarEvent extends Equatable {
+  const AzkarEvent();
+
+  @override
+  List<Object?> get props => [];
+}
+
+final class AzkarLoaded extends AzkarEvent {
+  const AzkarLoaded();
+}
+
+final class AzkarSearched extends AzkarEvent {
+  const AzkarSearched(this.query);
+
+  final String query;
+
+  @override
+  List<Object?> get props => [query];
+}
+
 class AzkarState extends Equatable {
   const AzkarState({
     this.allCategories = const [],
@@ -46,10 +66,13 @@ class AzkarState extends Equatable {
   ];
 }
 
-class AzkarCubit extends Cubit<AzkarState> {
-  AzkarCubit() : super(const AzkarState());
+class AzkarBloc extends Bloc<AzkarEvent, AzkarState> {
+  AzkarBloc() : super(const AzkarState()) {
+    on<AzkarLoaded>(_onLoaded);
+    on<AzkarSearched>(_onSearched);
+  }
 
-  Future<void> loadAzkar() async {
+  Future<void> _onLoaded(AzkarLoaded event, Emitter<AzkarState> emit) async {
     if (state.allCategories.isNotEmpty) return;
     emit(state.copyWith(isLoading: true));
     try {
@@ -66,7 +89,7 @@ class AzkarCubit extends Cubit<AzkarState> {
           isLoading: false,
         ),
       );
-    } catch (e) {
+    } catch (_) {
       emit(
         state.copyWith(
           isLoading: false,
@@ -76,8 +99,8 @@ class AzkarCubit extends Cubit<AzkarState> {
     }
   }
 
-  void search(String query) {
-    final trimmed = query.trim();
+  void _onSearched(AzkarSearched event, Emitter<AzkarState> emit) {
+    final trimmed = event.query.trim();
     if (trimmed.isEmpty) {
       emit(
         state.copyWith(

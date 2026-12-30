@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:mohtadon/core/services/azan_notification_service.dart';
 import 'package:mohtadon/core/services/location_service.dart';
 import 'package:mohtadon/core/services/prayer_settings_service.dart';
 import 'package:mohtadon/core/services/services_locator.dart';
@@ -19,11 +20,18 @@ class PrayerSettingsScreen extends StatefulWidget {
 class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
   Coordinates? _savedCoords;
   bool _refreshingLocation = false;
+  bool? _exactAlarmAllowed;
 
   @override
   void initState() {
     super.initState();
     unawaited(_loadSavedCoords());
+    unawaited(_checkExactAlarmPermission());
+  }
+
+  Future<void> _checkExactAlarmPermission() async {
+    final ok = await AzanNotificationService.canScheduleExactAlarms();
+    if (mounted) setState(() => _exactAlarmAllowed = ok);
   }
 
   Future<void> _loadSavedCoords() async {
@@ -279,6 +287,119 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
                                 ? 'جاري تحديد الموقع...'
                                 : 'تحديث الموقع والمواقيت الآن',
                           ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                SizedBox(height: 20.h),
+
+                // Azan Diagnostics & Test Section
+                Text(
+                  'اختبار وضبط دقة الأذان',
+                  style: TextStyle(
+                    fontSize: 15.sp,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                SizedBox(height: 10.h),
+                Card(
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16.r),
+                    side: BorderSide(color: primary.withOpacity(0.18)),
+                  ),
+                  child: Padding(
+                    padding: EdgeInsets.all(14.w),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              _exactAlarmAllowed == false
+                                  ? Icons.warning_amber_rounded
+                                  : Icons.alarm_on_rounded,
+                              color: _exactAlarmAllowed == false
+                                  ? AppColorManager.duaaAccent
+                                  : AppColorManager.success,
+                              size: 20.sp,
+                            ),
+                            SizedBox(width: 8.w),
+                            Expanded(
+                              child: Text(
+                                _exactAlarmAllowed == false
+                                    ? 'إذن المنبّهات الدقيقة غير مفعّل — قد يتأخر الأذان'
+                                    : 'إذن المنبّهات الدقيقة مفعّل للأذان في وقته ✓',
+                                style: TextStyle(
+                                  fontSize: 12.sp,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            if (_exactAlarmAllowed == false)
+                              TextButton(
+                                onPressed: () async {
+                                  await AzanNotificationService.requestExactAlarmPermission();
+                                  await _checkExactAlarmPermission();
+                                  widget.onSettingsChanged?.call();
+                                },
+                                child: const Text('تفعيل'),
+                              ),
+                          ],
+                        ),
+                        SizedBox(height: 10.h),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: ElevatedButton.icon(
+                                onPressed: () async {
+                                  await AzanNotificationService.testAzanNow();
+                                  if (!context.mounted) return;
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        'تم إرسال إشعار اختبار الأذان الآن 🔊',
+                                      ),
+                                      duration: Duration(seconds: 2),
+                                    ),
+                                  );
+                                },
+                                icon: Icon(
+                                  Icons.volume_up_rounded,
+                                  size: 18.sp,
+                                ),
+                                label: Text(
+                                  'اختبار الأذان الآن',
+                                  style: TextStyle(fontSize: 12.sp),
+                                ),
+                              ),
+                            ),
+                            SizedBox(width: 8.w),
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: () async {
+                                  await AzanNotificationService.scheduleTestAzanIn(
+                                    const Duration(seconds: 10),
+                                  );
+                                  if (!context.mounted) return;
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        'سيؤذن إشعار تجريبي بعد 10 ثوانٍ — جرّب إغلاق الشاشة ⏱️',
+                                      ),
+                                      duration: Duration(seconds: 3),
+                                    ),
+                                  );
+                                },
+                                icon: Icon(Icons.timer_outlined, size: 18.sp),
+                                label: Text(
+                                  'تجربة بعد 10 ث',
+                                  style: TextStyle(fontSize: 12.sp),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),

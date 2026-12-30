@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:mohtadon/features/duaa/presentation/controllers/duaa_cubit.dart';
+import 'package:mohtadon/features/duaa/presentation/bloc/duaa_bloc.dart';
 import 'package:mohtadon/features/duaa/presentation/screens/duaa_details_screen.dart';
 
 class DuaaListScreen extends StatefulWidget {
@@ -25,7 +25,7 @@ class _DuaaListScreenState extends State<DuaaListScreen> {
   Widget build(BuildContext context) {
     final primary = Theme.of(context).primaryColor;
     return BlocProvider(
-      create: (_) => DuaaCubit()..loadDuaas(),
+      create: (_) => DuaaBloc()..add(const DuaasLoaded()),
       child: Builder(
         builder: (context) {
           return Directionality(
@@ -43,7 +43,8 @@ class _DuaaListScreenState extends State<DuaaListScreen> {
                           hintStyle: TextStyle(color: Colors.white70),
                           border: InputBorder.none,
                         ),
-                        onChanged: context.read<DuaaCubit>().search,
+                        onChanged: (q) =>
+                            context.read<DuaaBloc>().add(DuaasSearched(q)),
                       )
                     : const Text('الأدعية'),
                 actions: [
@@ -54,14 +55,14 @@ class _DuaaListScreenState extends State<DuaaListScreen> {
                         _showSearch = !_showSearch;
                         if (!_showSearch) {
                           _searchController.clear();
-                          context.read<DuaaCubit>().search('');
+                          context.read<DuaaBloc>().add(const DuaasSearched(''));
                         }
                       });
                     },
                   ),
                 ],
               ),
-              body: BlocBuilder<DuaaCubit, DuaaState>(
+              body: BlocBuilder<DuaaBloc, DuaaState>(
                 builder: (context, state) {
                   if (state.isLoading) {
                     return const Center(child: CircularProgressIndicator());

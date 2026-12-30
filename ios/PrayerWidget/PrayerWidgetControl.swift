@@ -10,7 +10,7 @@ import SwiftUI
 import WidgetKit
 
 struct PrayerWidgetControl: ControlWidget {
-    static let kind: String = "com.example.mohtadon.PrayerWidget"
+    static let kind: String = "com.mohtadon.app.PrayerWidget"
 
     var body: some ControlWidgetConfiguration {
         AppIntentControlConfiguration(

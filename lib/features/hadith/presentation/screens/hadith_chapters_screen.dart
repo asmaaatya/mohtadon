@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:mohtadon/core/constants/app_constants.dart';
-import 'package:mohtadon/features/hadith/presentation/controllers/hadith_cubit.dart';
+import 'package:mohtadon/features/hadith/presentation/bloc/hadith_bloc.dart';
 import 'package:mohtadon/features/hadith/presentation/screens/hadith_list_screen.dart';
 
 class HadithChaptersScreen extends StatefulWidget {
@@ -28,7 +28,8 @@ class _HadithChaptersScreenState extends State<HadithChaptersScreen> {
   Widget build(BuildContext context) {
     final primary = Theme.of(context).primaryColor;
     return BlocProvider(
-      create: (_) => HadithCubit()..loadBookChapters(widget.book.slug),
+      create: (_) =>
+          HadithBloc()..add(HadithChaptersRequested(widget.book.slug)),
       child: Builder(
         builder: (context) {
           return Directionality(
@@ -46,7 +47,9 @@ class _HadithChaptersScreenState extends State<HadithChaptersScreen> {
                           hintStyle: TextStyle(color: Colors.white70),
                           border: InputBorder.none,
                         ),
-                        onChanged: context.read<HadithCubit>().searchChapters,
+                        onChanged: (q) => context.read<HadithBloc>().add(
+                          HadithChaptersSearched(q),
+                        ),
                       )
                     : Text(widget.book.arabicName),
                 actions: [
@@ -57,14 +60,16 @@ class _HadithChaptersScreenState extends State<HadithChaptersScreen> {
                         _showSearch = !_showSearch;
                         if (!_showSearch) {
                           _searchController.clear();
-                          context.read<HadithCubit>().searchChapters('');
+                          context.read<HadithBloc>().add(
+                            const HadithChaptersSearched(''),
+                          );
                         }
                       });
                     },
                   ),
                 ],
               ),
-              body: BlocBuilder<HadithCubit, HadithState>(
+              body: BlocBuilder<HadithBloc, HadithState>(
                 builder: (context, state) {
                   if (state.isLoading) {
                     return const Center(child: CircularProgressIndicator());
@@ -82,9 +87,9 @@ class _HadithChaptersScreenState extends State<HadithChaptersScreen> {
                             ),
                             SizedBox(height: 14.h),
                             ElevatedButton(
-                              onPressed: () => context
-                                  .read<HadithCubit>()
-                                  .loadBookChapters(widget.book.slug),
+                              onPressed: () => context.read<HadithBloc>().add(
+                                HadithChaptersRequested(widget.book.slug),
+                              ),
                               child: const Text('إعادة المحاولة'),
                             ),
                           ],

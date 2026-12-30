@@ -16,245 +16,256 @@ import 'package:mohtadon/features/tafseer/tafseer.dart';
 
 import '../../home.dart';
 
-class HomeScreen extends BaseView<HomeCubit, HomeState> {
-  HomeScreen({super.key, this.onSwitchTab});
+class HomeScreen extends StatelessWidget {
+  const HomeScreen({super.key, this.onSwitchTab});
 
   final ValueChanged<int>? onSwitchTab;
 
   @override
-  PreferredSizeWidget? appBar(BuildContext context) => null;
-
-  @override
-  Widget body(BuildContext context, HomeState state) {
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: SafeArea(
-        child: BlocBuilder<HomeCubit, HomeState>(
-          builder: (context, state) {
-            return SingleChildScrollView(
-              padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 16.h),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // 1. Header (Greeting & Date)
-                  _buildHeader(context, state),
-                  SizedBox(height: 16.h),
-
-                  // 1b. Travel Mode City-Change Banner (only appears when moved >= 20 km)
-                  ValueListenableBuilder<PrayerSettingsState>(
-                    valueListenable: di<PrayerSettingsService>().state,
-                    builder: (context, settings, _) {
-                      final notice = settings.travelNotice;
-                      if (notice == null || notice.isEmpty) {
-                        return const SizedBox.shrink();
-                      }
-                      return Container(
-                        margin: EdgeInsets.only(bottom: 14.h),
-                        padding: EdgeInsets.symmetric(
-                          horizontal: 14.w,
-                          vertical: 10.h,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Theme.of(
-                            context,
-                          ).primaryColor.withOpacity(0.12),
-                          borderRadius: BorderRadius.circular(14.r),
-                          border: Border.all(
-                            color: Theme.of(
-                              context,
-                            ).primaryColor.withOpacity(0.3),
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.flight_takeoff_rounded,
-                              color: Theme.of(context).primaryColor,
-                              size: 20.sp,
-                            ),
-                            SizedBox(width: 10.w),
-                            Expanded(
-                              child: Text(
-                                notice,
-                                style: TextStyle(
-                                  fontSize: 12.sp,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                            IconButton(
-                              icon: Icon(Icons.close_rounded, size: 18.sp),
-                              padding: EdgeInsets.zero,
-                              constraints: const BoxConstraints(),
-                              onPressed:
-                                  di<PrayerSettingsService>().clearTravelNotice,
-                            ),
-                          ],
-                        ),
-                      );
-                    },
+  Widget build(BuildContext context) {
+    return BlocProvider<HomeBloc>(
+      create: (_) => di<HomeBloc>()..add(const HomeStarted()),
+      child: Directionality(
+        textDirection: TextDirection.rtl,
+        child: Scaffold(
+          body: SafeArea(
+            child: BlocBuilder<HomeBloc, HomeState>(
+              builder: (context, state) {
+                return SingleChildScrollView(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 20.w,
+                    vertical: 16.h,
                   ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // 1. Header (Greeting & Date)
+                      _buildHeader(context, state),
+                      SizedBox(height: 16.h),
 
-                  // 2. Next Prayer Card (tap opens Prayer Tracker; hides "هل صليت...؟" once marked)
-                  if (state.nextSalahName.isNotEmpty)
-                    ValueListenableBuilder<DailyHabitsState>(
-                      valueListenable: di<DailyHabitsService>().state,
-                      builder: (context, habitsState, _) {
-                        final lastPrayerMarked = state.isLastSalahYesterday
-                            ? habitsState.yesterdayIshaPerformed
-                            : habitsState.todayPerformedPrayers.contains(
-                                state.lastSalahKey,
-                              );
-                        return NextPrayerCard(
-                          nextSalahName: state.nextSalahName,
-                          nextSalahTime: state.nextSalahTime,
-                          currentTimeAndNextSalahTimeDifference:
-                              state.currentTimeAndNextSalahTimeDifference,
-                          percentageBetweenCurrentTimeAndNextSalahTime: state
-                              .thePercentageBetweenCurrentTimeAndNextSalahTime,
-                          doYouPrayTheLastSalah: lastPrayerMarked
-                              ? ''
-                              : state.doYouPrayTheLastSalah,
-                          onTap: () {
-                            if (onSwitchTab != null) {
-                              onSwitchTab!(0);
-                            } else {
-                              Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => const PrayerTrackerScreen(
-                                    showBackButton: true,
-                                  ),
-                                ),
-                              );
-                            }
-                          },
-                        );
-                      },
-                    ),
-                  SizedBox(height: 18.h),
-
-                  // 2b. Today Smart Hub (3-Pillar Strip, Ramadan/Fasting, Friday Kahf, Contextual Azkar)
-                  TodaySmartHubCard(
-                    dayPrayerTimes: state.dayPrayerTimes,
-                    onOpenPrayerTracker: () {
-                      if (onSwitchTab != null) {
-                        onSwitchTab!(0);
-                      } else {
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) =>
-                                const PrayerTrackerScreen(showBackButton: true),
-                          ),
-                        );
-                      }
-                    },
-                  ),
-                  SizedBox(height: 14.h),
-
-                  // 2c. Daily Quran Wird / Khatma Card
-                  const DailyWirdCard(),
-
-                  // 2d. Optional Kids Corner Quick Launcher (only visible when opt-in toggle is ON)
-                  ValueListenableBuilder<KidsCornerState>(
-                    valueListenable: di<KidsCornerService>().state,
-                    builder: (context, kidsState, _) {
-                      if (!kidsState.isEnabled) return const SizedBox.shrink();
-                      return Padding(
-                        padding: EdgeInsets.only(top: 12.h),
-                        child: InkWell(
-                          onTap: () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (_) => const KidsHomeScreen(),
-                              ),
-                            );
-                          },
-                          borderRadius: BorderRadius.circular(16.r),
-                          child: Container(
+                      // 1b. Travel Mode City-Change Banner (only appears when moved >= 20 km)
+                      ValueListenableBuilder<PrayerSettingsState>(
+                        valueListenable: di<PrayerSettingsService>().state,
+                        builder: (context, settings, _) {
+                          final notice = settings.travelNotice;
+                          if (notice == null || notice.isEmpty) {
+                            return const SizedBox.shrink();
+                          }
+                          return Container(
+                            margin: EdgeInsets.only(bottom: 14.h),
                             padding: EdgeInsets.symmetric(
-                              horizontal: 16.w,
-                              vertical: 12.h,
+                              horizontal: 14.w,
+                              vertical: 10.h,
                             ),
                             decoration: BoxDecoration(
-                              color: Theme.of(context).cardColor,
-                              borderRadius: BorderRadius.circular(16.r),
+                              color: Theme.of(
+                                context,
+                              ).primaryColor.withOpacity(0.12),
+                              borderRadius: BorderRadius.circular(14.r),
                               border: Border.all(
                                 color: Theme.of(
                                   context,
-                                ).primaryColor.withOpacity(0.28),
+                                ).primaryColor.withOpacity(0.3),
                               ),
                             ),
                             child: Row(
                               children: [
-                                Text('🌟', style: TextStyle(fontSize: 22.sp)),
+                                Icon(
+                                  Icons.flight_takeoff_rounded,
+                                  color: Theme.of(context).primaryColor,
+                                  size: 20.sp,
+                                ),
                                 SizedBox(width: 10.w),
                                 Expanded(
                                   child: Text(
-                                    'ركن الأطفال • ${kidsState.childName} (${kidsState.stars} ⭐)',
+                                    notice,
                                     style: TextStyle(
-                                      fontSize: 14.sp,
-                                      fontWeight: FontWeight.bold,
-                                      color: Theme.of(context).primaryColor,
+                                      fontSize: 12.sp,
+                                      fontWeight: FontWeight.w600,
                                     ),
                                   ),
                                 ),
-                                Icon(
-                                  Icons.arrow_forward_ios_rounded,
-                                  size: 15.sp,
-                                  color: Theme.of(context).primaryColor,
+                                IconButton(
+                                  icon: Icon(Icons.close_rounded, size: 18.sp),
+                                  padding: EdgeInsets.zero,
+                                  constraints: const BoxConstraints(),
+                                  onPressed: di<PrayerSettingsService>()
+                                      .clearTravelNotice,
                                 ),
                               ],
                             ),
-                          ),
+                          );
+                        },
+                      ),
+
+                      // 2. Next Prayer Card (tap opens Prayer Tracker; hides "هل صليت...؟" once marked)
+                      if (state.nextSalahName.isNotEmpty)
+                        ValueListenableBuilder<DailyHabitsState>(
+                          valueListenable: di<DailyHabitsService>().state,
+                          builder: (context, habitsState, _) {
+                            final lastPrayerMarked = state.isLastSalahYesterday
+                                ? habitsState.yesterdayIshaPerformed
+                                : habitsState.todayPerformedPrayers.contains(
+                                    state.lastSalahKey,
+                                  );
+                            return NextPrayerCard(
+                              nextSalahName: state.nextSalahName,
+                              nextSalahTime: state.nextSalahTime,
+                              currentTimeAndNextSalahTimeDifference:
+                                  state.currentTimeAndNextSalahTimeDifference,
+                              percentageBetweenCurrentTimeAndNextSalahTime: state
+                                  .thePercentageBetweenCurrentTimeAndNextSalahTime,
+                              doYouPrayTheLastSalah: lastPrayerMarked
+                                  ? ''
+                                  : state.doYouPrayTheLastSalah,
+                              onTap: () {
+                                if (onSwitchTab != null) {
+                                  onSwitchTab!(0);
+                                } else {
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                      builder: (_) => const PrayerTrackerScreen(
+                                        showBackButton: true,
+                                      ),
+                                    ),
+                                  );
+                                }
+                              },
+                            );
+                          },
                         ),
-                      );
-                    },
-                  ),
-                  SizedBox(height: 24.h),
+                      SizedBox(height: 18.h),
 
-                  // 3. Navigation Grid
-                  Text(
-                    'الخدمات الإسلامية',
-                    style: TextStyle(
-                      fontSize: 18.sp,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  SizedBox(height: 16.h),
-                  _buildNavigationGrid(context, state),
-                  SizedBox(height: 28.h),
+                      // 2b. Today Smart Hub (3-Pillar Strip, Ramadan/Fasting, Friday Kahf, Contextual Azkar)
+                      TodaySmartHubCard(
+                        dayPrayerTimes: state.dayPrayerTimes,
+                        onOpenPrayerTracker: () {
+                          if (onSwitchTab != null) {
+                            onSwitchTab!(0);
+                          } else {
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const PrayerTrackerScreen(
+                                  showBackButton: true,
+                                ),
+                              ),
+                            );
+                          }
+                        },
+                      ),
+                      SizedBox(height: 14.h),
 
-                  // 4. Today's Content
-                  Text(
-                    'إضاءات اليوم',
-                    style: TextStyle(
-                      fontSize: 18.sp,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  SizedBox(height: 16.h),
-                  _buildTodayContent(
-                    context,
-                    'دعاء اليوم',
-                    state.randomDuaa,
-                    Icons.clean_hands,
-                  ),
-                  SizedBox(height: 16.h),
-                  _buildTodayContent(
-                    context,
-                    'آية اليوم',
-                    state.randomAya,
-                    Icons.menu_book,
-                  ),
-                  SizedBox(height: 32.h),
+                      // 2c. Daily Quran Wird / Khatma Card
+                      const DailyWirdCard(),
 
-                  // 5. Prayer Tracker Button
-                  _buildTrackerButton(context),
-                  SizedBox(height: 20.h),
-                ],
-              ),
-            );
-          },
+                      // 2d. Optional Kids Corner Quick Launcher (only visible when opt-in toggle is ON)
+                      ValueListenableBuilder<KidsCornerState>(
+                        valueListenable: di<KidsCornerService>().state,
+                        builder: (context, kidsState, _) {
+                          if (!kidsState.isEnabled) {
+                            return const SizedBox.shrink();
+                          }
+                          return Padding(
+                            padding: EdgeInsets.only(top: 12.h),
+                            child: InkWell(
+                              onTap: () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => const KidsHomeScreen(),
+                                  ),
+                                );
+                              },
+                              borderRadius: BorderRadius.circular(16.r),
+                              child: Container(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: 16.w,
+                                  vertical: 12.h,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Theme.of(context).cardColor,
+                                  borderRadius: BorderRadius.circular(16.r),
+                                  border: Border.all(
+                                    color: Theme.of(
+                                      context,
+                                    ).primaryColor.withOpacity(0.28),
+                                  ),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Text(
+                                      '🌟',
+                                      style: TextStyle(fontSize: 22.sp),
+                                    ),
+                                    SizedBox(width: 10.w),
+                                    Expanded(
+                                      child: Text(
+                                        'ركن الأطفال • ${kidsState.childName} (${kidsState.stars} ⭐)',
+                                        style: TextStyle(
+                                          fontSize: 14.sp,
+                                          fontWeight: FontWeight.bold,
+                                          color: Theme.of(context).primaryColor,
+                                        ),
+                                      ),
+                                    ),
+                                    Icon(
+                                      Icons.arrow_forward_ios_rounded,
+                                      size: 15.sp,
+                                      color: Theme.of(context).primaryColor,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                      SizedBox(height: 24.h),
+
+                      // 3. Navigation Grid
+                      Text(
+                        'الخدمات الإسلامية',
+                        style: TextStyle(
+                          fontSize: 18.sp,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      SizedBox(height: 16.h),
+                      _buildNavigationGrid(context, state),
+                      SizedBox(height: 28.h),
+
+                      // 4. Today's Content
+                      Text(
+                        'إضاءات اليوم',
+                        style: TextStyle(
+                          fontSize: 18.sp,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      SizedBox(height: 16.h),
+                      _buildTodayContent(
+                        context,
+                        'دعاء اليوم',
+                        state.randomDuaa,
+                        Icons.clean_hands,
+                      ),
+                      SizedBox(height: 16.h),
+                      _buildTodayContent(
+                        context,
+                        'آية اليوم',
+                        state.randomAya,
+                        Icons.menu_book,
+                      ),
+                      SizedBox(height: 32.h),
+
+                      // 5. Prayer Tracker Button
+                      _buildTrackerButton(context),
+                      SizedBox(height: 20.h),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
         ),
       ),
     );

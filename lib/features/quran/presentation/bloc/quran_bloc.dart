@@ -7,6 +7,39 @@ import 'package:mohtadon/core/constants/app_constants.dart';
 import 'package:mohtadon/features/quran/data/models/quran_models.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+sealed class QuranEvent extends Equatable {
+  const QuranEvent();
+
+  @override
+  List<Object?> get props => [];
+}
+
+final class QuranInitialized extends QuranEvent {
+  const QuranInitialized();
+}
+
+final class QuranLocalDataRefreshed extends QuranEvent {
+  const QuranLocalDataRefreshed();
+}
+
+final class QuranChaptersSearched extends QuranEvent {
+  const QuranChaptersSearched(this.query);
+
+  final String query;
+
+  @override
+  List<Object?> get props => [query];
+}
+
+final class QuranSavedPageRemoved extends QuranEvent {
+  const QuranSavedPageRemoved(this.pageNumber);
+
+  final int pageNumber;
+
+  @override
+  List<Object?> get props => [pageNumber];
+}
+
 class QuranState extends Equatable {
   const QuranState({
     this.allChapters = const [],
@@ -53,10 +86,18 @@ class QuranState extends Equatable {
   ];
 }
 
-class QuranCubit extends Cubit<QuranState> {
-  QuranCubit() : super(const QuranState());
+class QuranBloc extends Bloc<QuranEvent, QuranState> {
+  QuranBloc() : super(const QuranState()) {
+    on<QuranInitialized>(_onInitialized);
+    on<QuranLocalDataRefreshed>(_onLocalDataRefreshed);
+    on<QuranChaptersSearched>(_onChaptersSearched);
+    on<QuranSavedPageRemoved>(_onSavedPageRemoved);
+  }
 
-  Future<void> init() async {
+  Future<void> _onInitialized(
+    QuranInitialized event,
+    Emitter<QuranState> emit,
+  ) async {
     emit(state.copyWith(isLoading: true));
     try {
       final raw = await rootBundle.loadString('assets/quran/quranDetails.json');
@@ -90,7 +131,10 @@ class QuranCubit extends Cubit<QuranState> {
     }
   }
 
-  Future<void> refreshLocalData() async {
+  Future<void> _onLocalDataRefreshed(
+    QuranLocalDataRefreshed event,
+    Emitter<QuranState> emit,
+  ) async {
     final prefs = await SharedPreferences.getInstance();
     final saved = _readSavedPages(prefs);
     final lastPage = prefs.getInt(AppConstants.prefLastQuranPage) ?? 1;
@@ -102,8 +146,11 @@ class QuranCubit extends Cubit<QuranState> {
     );
   }
 
-  void searchChapters(String query) {
-    final trimmed = query.trim();
+  void _onChaptersSearched(
+    QuranChaptersSearched event,
+    Emitter<QuranState> emit,
+  ) {
+    final trimmed = event.query.trim();
     if (trimmed.isEmpty) {
       emit(state.copyWith(filteredChapters: state.allChapters));
       return;
@@ -119,9 +166,12 @@ class QuranCubit extends Cubit<QuranState> {
     emit(state.copyWith(filteredChapters: filtered));
   }
 
-  Future<void> removeSavedPage(int pageNumber) async {
+  Future<void> _onSavedPageRemoved(
+    QuranSavedPageRemoved event,
+    Emitter<QuranState> emit,
+  ) async {
     final updated = state.savedPages
-        .where((p) => p.pageNumber != pageNumber)
+        .where((p) => p.pageNumber != event.pageNumber)
         .toList();
     await _writeSavedPages(updated);
     emit(state.copyWith(savedPages: updated));

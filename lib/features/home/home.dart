@@ -10,5 +10,5 @@ export 'domain/entities/home_entity.dart';
 export 'domain/repositories/base_home_repository.dart';
 export 'domain/use_cases/get_day_prayer_times_use_case.dart';
 export 'domain/use_cases/get_home_use_case.dart';
-export 'presentation/controllers/home_cubit.dart';
+export 'presentation/bloc/home_bloc.dart';
 export 'presentation/screens/home_screen.dart';

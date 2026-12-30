@@ -15,15 +15,104 @@ class AzanNotificationService {
   static final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
   static bool _initialized = false;
+  static bool _timezoneConfigured = false;
 
-  static const String _azanFullChannelId = 'mohtadon_azan_sound_v2';
-  static const String _azanSilentChannelId = 'mohtadon_azan_silent_v2';
-  static const String _azanPreChannelId = 'mohtadon_azan_pre_v2';
+  // Bumped to v3 with AudioAttributesUsage.alarm so Android creates a fresh
+  // high-priority channel bound to res/raw/azan.mp3.
+  static const String _azanFullChannelId = 'mohtadon_azan_sound_v3';
+  static const String _azanSilentChannelId = 'mohtadon_azan_silent_v3';
+  static const String _azanPreChannelId = 'mohtadon_azan_pre_v3';
+
+  static const NotificationDetails _fullAzanDetails = NotificationDetails(
+    android: AndroidNotificationDetails(
+      _azanFullChannelId,
+      'أذان الصلوات الخمس',
+      channelDescription: 'تنبيه بصوت الأذان عند دخول وقت الصلاة',
+      importance: Importance.max,
+      priority: Priority.max,
+      playSound: true,
+      sound: RawResourceAndroidNotificationSound('azan'),
+      audioAttributesUsage: AudioAttributesUsage.alarm,
+      category: AndroidNotificationCategory.alarm,
+      visibility: NotificationVisibility.public,
+      enableVibration: true,
+    ),
+    iOS: DarwinNotificationDetails(presentSound: true),
+  );
+
+  static const NotificationDetails _silentDetails = NotificationDetails(
+    android: AndroidNotificationDetails(
+      _azanSilentChannelId,
+      'تنبيه صامت للصلوات',
+      channelDescription: 'إشعار هادئ بدون صوت أذان عند دخول وقت الصلاة',
+      importance: Importance.defaultImportance,
+      priority: Priority.defaultPriority,
+      playSound: false,
+      enableVibration: true,
+      visibility: NotificationVisibility.public,
+    ),
+    iOS: DarwinNotificationDetails(presentSound: false),
+  );
+
+  static const NotificationDetails _preAlertDetails = NotificationDetails(
+    android: AndroidNotificationDetails(
+      _azanPreChannelId,
+      'تذكير قبل الصلاة (10 دقائق)',
+      channelDescription: 'تذكير لطيف قبل دخول وقت الصلاة بـ 10 دقائق',
+      importance: Importance.high,
+      priority: Priority.high,
+      playSound: true,
+      visibility: NotificationVisibility.public,
+    ),
+    iOS: DarwinNotificationDetails(presentSound: true),
+  );
+
+  /// Configures `tz.local` to match the device's real UTC offset so scheduled
+  /// alarms fire at local prayer times instead of UTC.
+  static void configureLocalTimezone([Duration? overrideOffset]) {
+    if (!_timezoneConfigured) {
+      tz_data.initializeTimeZones();
+      _timezoneConfigured = true;
+    }
+
+    final targetOffset = overrideOffset ?? DateTime.now().timeZoneOffset;
+
+    // Prefer well-known Middle East / Arab world zones when offset matches.
+    const preferredZones = [
+      'Africa/Cairo',
+      'Asia/Riyadh',
+      'Asia/Dubai',
+      'Asia/Kuwait',
+      'Asia/Qatar',
+      'Asia/Amman',
+      'Asia/Baghdad',
+      'Africa/Casablanca',
+      'Africa/Tunis',
+      'Africa/Algiers',
+      'Europe/Istanbul',
+      'Europe/London',
+    ];
+
+    for (final zoneName in preferredZones) {
+      final loc = tz.timeZoneDatabase.locations[zoneName];
+      if (loc != null && loc.currentTimeZone.offset == targetOffset) {
+        tz.setLocalLocation(loc);
+        return;
+      }
+    }
+
+    for (final loc in tz.timeZoneDatabase.locations.values) {
+      if (loc.currentTimeZone.offset == targetOffset) {
+        tz.setLocalLocation(loc);
+        return;
+      }
+    }
+  }
 
   static Future<void> init() async {
     if (_initialized || kIsWeb) return;
     try {
-      tz_data.initializeTimeZones();
+      configureLocalTimezone();
 
       const androidSettings = AndroidInitializationSettings(
         '@mipmap/ic_launcher',
@@ -45,10 +134,57 @@ class AzanNotificationService {
             AndroidFlutterLocalNotificationsPlugin
           >();
       await androidImpl?.requestNotificationsPermission();
+      await androidImpl?.requestExactAlarmsPermission();
 
       _initialized = true;
     } catch (e) {
       debugPrint('AzanNotificationService init error: $e');
+    }
+  }
+
+  /// Checks whether Android allows exact alarms (needed for on-time Azan).
+  static Future<bool> canScheduleExactAlarms() async {
+    if (kIsWeb) return false;
+    if (!_initialized) await init();
+    try {
+      final androidImpl = _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
+      return await androidImpl?.canScheduleExactNotifications() ?? true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Opens Android's Exact Alarm permission prompt/settings when needed.
+  static Future<bool> requestExactAlarmPermission() async {
+    if (kIsWeb) return false;
+    if (!_initialized) await init();
+    try {
+      final androidImpl = _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
+      await androidImpl?.requestNotificationsPermission();
+      return await androidImpl?.requestExactAlarmsPermission() ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<AndroidScheduleMode> _preferredScheduleMode() async {
+    try {
+      final androidImpl = _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
+      final exact = await androidImpl?.canScheduleExactNotifications() ?? false;
+      return exact
+          ? AndroidScheduleMode.alarmClock
+          : AndroidScheduleMode.inexactAllowWhileIdle;
+    } catch (_) {
+      return AndroidScheduleMode.inexactAllowWhileIdle;
     }
   }
 
@@ -65,6 +201,45 @@ class AzanNotificationService {
     }
   }
 
+  /// Fires an immediate test Azan notification with sound so the user can
+  /// confirm sound & channel permissions work on their device.
+  static Future<void> testAzanNow() async {
+    if (kIsWeb) return;
+    if (!_initialized) await init();
+    try {
+      await _plugin.show(
+        id: 999,
+        title: 'اختبار صوت الأذان — مهتدون',
+        body: 'حيّ على الصلاة.. الأذان يعمل بشكل صحيح بإذن الله.',
+        notificationDetails: _fullAzanDetails,
+      );
+    } catch (e) {
+      debugPrint('AzanNotificationService testAzanNow error: $e');
+    }
+  }
+
+  /// Schedules a test Azan alarm [delay] from now to verify background exact
+  /// alarm delivery (even when the screen is off).
+  static Future<void> scheduleTestAzanIn(Duration delay) async {
+    if (kIsWeb) return;
+    if (!_initialized) await init();
+    try {
+      configureLocalTimezone();
+      final mode = await _preferredScheduleMode();
+      final when = tz.TZDateTime.now(tz.local).add(delay);
+      await _plugin.zonedSchedule(
+        id: 998,
+        title: 'اختبار تنبيه الأذان المجدول',
+        body: 'نجح التنبيه المجدول! سيؤذن التطبيق في أوقات الصلاة بدقة.',
+        scheduledDate: when,
+        notificationDetails: _fullAzanDetails,
+        androidScheduleMode: mode,
+      );
+    } catch (e) {
+      debugPrint('AzanNotificationService scheduleTestAzanIn error: $e');
+    }
+  }
+
   static Future<void> scheduleDailyPrayers(
     GetDayPrayerTimesResponse timings,
   ) async {
@@ -75,8 +250,10 @@ class AzanNotificationService {
     }
 
     try {
+      configureLocalTimezone();
       await cancelAll();
       final now = DateTime.now();
+      final scheduleMode = await _preferredScheduleMode();
 
       final settingsState = di.isRegistered<PrayerSettingsService>()
           ? di<PrayerSettingsService>().state.value
@@ -115,44 +292,6 @@ class AzanNotificationService {
             ),
           ];
 
-      const fullAzanDetails = NotificationDetails(
-        android: AndroidNotificationDetails(
-          _azanFullChannelId,
-          'أذان الصلوات الخمس',
-          channelDescription: 'تنبيه بصوت الأذان عند دخول وقت الصلاة',
-          importance: Importance.max,
-          priority: Priority.high,
-          playSound: true,
-          sound: RawResourceAndroidNotificationSound('azan'),
-        ),
-        iOS: DarwinNotificationDetails(presentSound: true),
-      );
-
-      const silentDetails = NotificationDetails(
-        android: AndroidNotificationDetails(
-          _azanSilentChannelId,
-          'تنبيه صامت للصلوات',
-          channelDescription: 'إشعار هادئ بدون صوت أذان عند دخول وقت الصلاة',
-          importance: Importance.defaultImportance,
-          priority: Priority.defaultPriority,
-          playSound: false,
-          enableVibration: true,
-        ),
-        iOS: DarwinNotificationDetails(presentSound: false),
-      );
-
-      const preAlertDetails = NotificationDetails(
-        android: AndroidNotificationDetails(
-          _azanPreChannelId,
-          'تذكير قبل الصلاة (10 دقائق)',
-          channelDescription: 'تذكير لطيف قبل دخول وقت الصلاة بـ 10 دقائق',
-          importance: Importance.high,
-          priority: Priority.high,
-          playSound: true,
-        ),
-        iOS: DarwinNotificationDetails(presentSound: true),
-      );
-
       for (final prayer in prayers) {
         final mode = settingsState.modeFor(prayer.key);
         if (mode == PrayerAlertMode.off) continue;
@@ -165,8 +304,17 @@ class AzanNotificationService {
             : prayerDate.add(const Duration(days: 1));
 
         final mainDetails = mode == PrayerAlertMode.silent
-            ? silentDetails
-            : fullAzanDetails;
+            ? _silentDetails
+            : _fullAzanDetails;
+
+        final tzScheduled = tz.TZDateTime(
+          tz.local,
+          scheduled.year,
+          scheduled.month,
+          scheduled.day,
+          scheduled.hour,
+          scheduled.minute,
+        );
 
         await _plugin.zonedSchedule(
           id: prayer.id,
@@ -174,9 +322,9 @@ class AzanNotificationService {
           body: mode == PrayerAlertMode.silent
               ? 'تنبيه صامت — حيّ على الصلاة.'
               : 'حيّ على الصلاة.. حافظ على صلاتك في وقتها.',
-          scheduledDate: tz.TZDateTime.from(scheduled, tz.local),
+          scheduledDate: tzScheduled,
           notificationDetails: mainDetails,
-          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          androidScheduleMode: scheduleMode,
           matchDateTimeComponents: DateTimeComponents.time,
         );
 
@@ -185,13 +333,21 @@ class AzanNotificationService {
           if (!preTime.isAfter(now)) {
             preTime = preTime.add(const Duration(days: 1));
           }
+          final tzPre = tz.TZDateTime(
+            tz.local,
+            preTime.year,
+            preTime.month,
+            preTime.day,
+            preTime.hour,
+            preTime.minute,
+          );
           await _plugin.zonedSchedule(
             id: prayer.preId,
             title: 'تبقّى 10 دقائق على صلاة ${prayer.name}',
             body: 'استعد للوضوء والصلاة بارك الله فيك.',
-            scheduledDate: tz.TZDateTime.from(preTime, tz.local),
-            notificationDetails: preAlertDetails,
-            androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+            scheduledDate: tzPre,
+            notificationDetails: _preAlertDetails,
+            androidScheduleMode: scheduleMode,
             matchDateTimeComponents: DateTimeComponents.time,
           );
         }
@@ -224,13 +380,21 @@ class AzanNotificationService {
       await init();
     }
     try {
+      configureLocalTimezone();
       await cancelWirdReminder();
       final now = DateTime.now();
       var scheduled = DateTime(now.year, now.month, now.day, hour, minute);
       if (!scheduled.isAfter(now)) {
         scheduled = scheduled.add(const Duration(days: 1));
       }
-      final tzTime = tz.TZDateTime.from(scheduled, tz.local);
+      final tzTime = tz.TZDateTime(
+        tz.local,
+        scheduled.year,
+        scheduled.month,
+        scheduled.day,
+        scheduled.hour,
+        scheduled.minute,
+      );
 
       const details = NotificationDetails(
         android: AndroidNotificationDetails(
@@ -284,12 +448,20 @@ class AzanNotificationService {
       await init();
     }
     try {
+      configureLocalTimezone();
       final now = DateTime.now();
       var scheduled = DateTime(now.year, now.month, now.day, hour, minute);
       if (!scheduled.isAfter(now)) {
         scheduled = scheduled.add(const Duration(days: 1));
       }
-      final tzTime = tz.TZDateTime.from(scheduled, tz.local);
+      final tzTime = tz.TZDateTime(
+        tz.local,
+        scheduled.year,
+        scheduled.month,
+        scheduled.day,
+        scheduled.hour,
+        scheduled.minute,
+      );
 
       const details = NotificationDetails(
         android: AndroidNotificationDetails(
@@ -345,6 +517,7 @@ class AzanNotificationService {
       await init();
     }
     try {
+      configureLocalTimezone();
       const details = NotificationDetails(
         android: AndroidNotificationDetails(
           'mohtadon_seasonal_channel',
@@ -361,7 +534,14 @@ class AzanNotificationService {
         id: _sundayEveForMondayId,
         title: 'تذكير بسُنّة صيام الإثنين غداً',
         body: 'تُعرض الأعمال يوم الإثنين والخميس — انوِ الصيام وتقبل الله منك.',
-        scheduledDate: tz.TZDateTime.from(nextSundayEve, tz.local),
+        scheduledDate: tz.TZDateTime(
+          tz.local,
+          nextSundayEve.year,
+          nextSundayEve.month,
+          nextSundayEve.day,
+          nextSundayEve.hour,
+          nextSundayEve.minute,
+        ),
         notificationDetails: details,
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
         matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
@@ -372,7 +552,14 @@ class AzanNotificationService {
         id: _wednesdayEveForThursdayId,
         title: 'تذكير بسُنّة صيام الخميس غداً',
         body: 'صيام يوم في سبيل الله يباعد الله به عن النار سبعين خريفاً.',
-        scheduledDate: tz.TZDateTime.from(nextWednesdayEve, tz.local),
+        scheduledDate: tz.TZDateTime(
+          tz.local,
+          nextWednesdayEve.year,
+          nextWednesdayEve.month,
+          nextWednesdayEve.day,
+          nextWednesdayEve.hour,
+          nextWednesdayEve.minute,
+        ),
         notificationDetails: details,
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
         matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
@@ -402,6 +589,7 @@ class AzanNotificationService {
       await init();
     }
     try {
+      configureLocalTimezone();
       final now = DateTime.now();
       if (!eveDateTime.isAfter(now)) return;
       const details = NotificationDetails(
@@ -418,7 +606,14 @@ class AzanNotificationService {
         id: _whiteDaysId,
         title: 'غداً تبدأ الأيام البيض (13، 14، 15 هـ)',
         body: 'صيام ثلاثة أيام من كل شهر يعدل صيام الدهر كله.',
-        scheduledDate: tz.TZDateTime.from(eveDateTime, tz.local),
+        scheduledDate: tz.TZDateTime(
+          tz.local,
+          eveDateTime.year,
+          eveDateTime.month,
+          eveDateTime.day,
+          eveDateTime.hour,
+          eveDateTime.minute,
+        ),
         notificationDetails: details,
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       );

@@ -9,5 +9,5 @@ export 'data/repositories/splash_repository.dart';
 export 'domain/entities/splash_entity.dart';
 export 'domain/repositories/base_splash_repository.dart';
 export 'domain/use_cases/get_splash_use_case.dart';
-export 'presentation/controllers/splash_cubit.dart';
+export 'presentation/bloc/splash_bloc.dart';
 export 'presentation/screens/splash_screen.dart';

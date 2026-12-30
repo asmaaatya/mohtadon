@@ -1,12 +1,15 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:mohtadon/core/bloc/theme_bloc.dart';
 import 'package:mohtadon/core/constants/app_constants.dart';
 import 'package:mohtadon/core/services/audio_player_service.dart';
 import 'package:mohtadon/core/services/ayah_notes_service.dart';
+import 'package:mohtadon/core/services/azan_notification_service.dart';
 import 'package:mohtadon/core/services/daily_habits_service.dart';
 import 'package:mohtadon/core/services/fasting_service.dart';
 import 'package:mohtadon/core/services/khatma_service.dart';
@@ -20,15 +23,19 @@ import 'package:mohtadon/core/services/seasonal_tools_service.dart';
 import 'package:mohtadon/core/widgets/app_shimmer.dart';
 import 'package:mohtadon/features/azkar/data/models/azkar_models.dart';
 import 'package:mohtadon/features/azkar/data/services/azkar_audio_service.dart';
+import 'package:mohtadon/features/azkar/presentation/bloc/azkar_bloc.dart';
 import 'package:mohtadon/features/azkar/presentation/widgets/azkar_zekr_text.dart';
 import 'package:mohtadon/features/home/domain/use_cases/get_day_prayer_times_use_case.dart';
 import 'package:mohtadon/features/kids_corner/data/kids_content_data.dart';
 import 'package:mohtadon/features/kids_corner/presentation/widgets/kids_celebration_widget.dart';
-import 'package:mohtadon/features/prayer_tracker/presentation/controllers/prayer_tracker_cubit.dart';
+import 'package:mohtadon/features/prayer_tracker/presentation/bloc/prayer_tracker_bloc.dart';
 import 'package:mohtadon/features/quran/data/models/khatma_plan_model.dart';
 import 'package:mohtadon/features/quran/data/models/quran_models.dart';
+import 'package:mohtadon/features/radio/data/models/radio_station_model.dart';
+import 'package:mohtadon/features/radio/presentation/bloc/radio_bloc.dart';
 import 'package:mohtadon/features/reciters/data/models/reciter_models.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:timezone/timezone.dart' as tz;
 
 void main() {
   group('AppConstants', () {
@@ -489,7 +496,7 @@ void main() {
 
       // Fajr at 05:15 already passed -> allowed
       expect(
-        PrayerTrackerCubit.canMarkPrayer(
+        PrayerTrackerBloc.canMarkPrayer(
           selectedDate: today,
           rawPrayerTime: '05:15 (EET)',
           now: now,
@@ -498,7 +505,7 @@ void main() {
       );
       // Dhuhr at 12:05 has not arrived yet -> blocked
       expect(
-        PrayerTrackerCubit.canMarkPrayer(
+        PrayerTrackerBloc.canMarkPrayer(
           selectedDate: today,
           rawPrayerTime: '12:05 (EET)',
           now: now,
@@ -507,7 +514,7 @@ void main() {
       );
       // Yesterday -> allowed, Tomorrow -> blocked
       expect(
-        PrayerTrackerCubit.canMarkPrayer(
+        PrayerTrackerBloc.canMarkPrayer(
           selectedDate: yesterday,
           rawPrayerTime: '20:00',
           now: now,
@@ -515,7 +522,7 @@ void main() {
         isTrue,
       );
       expect(
-        PrayerTrackerCubit.canMarkPrayer(
+        PrayerTrackerBloc.canMarkPrayer(
           selectedDate: tomorrow,
           rawPrayerTime: '05:00',
           now: now,
@@ -525,7 +532,7 @@ void main() {
     });
 
     test(
-      'PrayerTrackerCubit starts in shimmer loading state and loads cached timings on first open',
+      'PrayerTrackerBloc starts in shimmer loading state and loads cached timings on first open',
       () async {
         TestWidgetsFlutterBinding.ensureInitialized();
         await initializeDateFormatting('ar');
@@ -548,15 +555,18 @@ void main() {
           timings: sampleTimings,
         );
 
-        final cubit = PrayerTrackerCubit();
-        expect(cubit.state.isLoading, isTrue);
+        final bloc = PrayerTrackerBloc();
+        expect(bloc.state.isLoading, isTrue);
 
-        await cubit.onTabVisible();
-        expect(cubit.state.isLoading, isFalse);
-        expect(cubit.state.errorMessage, isNull);
-        expect(cubit.state.prayers.length, 5);
-        expect(cubit.state.prayers.first.key, 'fajr');
-        await cubit.close();
+        final completer = Completer<void>();
+        bloc.add(PrayerTrackerTabVisible(completer: completer));
+        await completer.future;
+
+        expect(bloc.state.isLoading, isFalse);
+        expect(bloc.state.errorMessage, isNull);
+        expect(bloc.state.prayers.length, 5);
+        expect(bloc.state.prayers.first.key, 'fajr');
+        await bloc.close();
       },
     );
 
@@ -828,6 +838,118 @@ void main() {
         expect(kids.state.value.totalQuranSessions, 2);
         expect(kids.state.value.stars, 9); // 6 + 2 + 1
         expect(KidsContentData.kidsShortSurahs.length, 10);
+      },
+    );
+  });
+
+  group('Azan Timezone & Radio Categories', () {
+    test('configureLocalTimezone resolves local UTC offset accurately', () {
+      AzanNotificationService.configureLocalTimezone(const Duration(hours: 2));
+      expect(tz.local.currentTimeZone.offset, const Duration(hours: 2));
+
+      AzanNotificationService.configureLocalTimezone(const Duration(hours: 3));
+      expect(tz.local.currentTimeZone.offset, const Duration(hours: 3));
+    });
+
+    test(
+      'RadioStationModel classifies recitations and thematic stations cleanly',
+      () {
+        expect(
+          RadioStationModel.cleanStationName('***قصص الأنبياء***'),
+          'قصص الأنبياء',
+        );
+        expect(
+          RadioStationModel.classifyStation('عبدالباسط عبدالصمد'),
+          RadioCategory.recitations,
+        );
+        expect(
+          RadioStationModel.classifyStation('إذاعة القرآن الكريم - السعودية'),
+          RadioCategory.quranRadio,
+        );
+        expect(
+          RadioStationModel.classifyStation('المختصر في تفسير القرآن الكريم'),
+          RadioCategory.tafseer,
+        );
+        expect(
+          RadioStationModel.classifyStation('أذكار الصباح'),
+          RadioCategory.azkarAndRuqyah,
+        );
+        expect(
+          RadioStationModel.classifyStation('قصص الأنبياء'),
+          RadioCategory.seerahAndHadith,
+        );
+        expect(
+          RadioStationModel.classifyStation(
+            'ترجمة معاني القرآن باللغة الإنجليزية',
+          ),
+          RadioCategory.translations,
+        );
+      },
+    );
+  });
+
+  group('BLoC Architecture Verification', () {
+    test('ThemeBloc toggles and sets dark mode via events', () async {
+      final bloc = ThemeBloc(initialIsDark: false);
+      expect(bloc.state.isDark, isFalse);
+
+      bloc.add(const ThemeToggled());
+      await expectLater(bloc.stream, emits(const ThemeState(isDark: true)));
+
+      bloc.add(const ThemeModeSet(isDark: false));
+      await expectLater(bloc.stream, emits(const ThemeState(isDark: false)));
+      await bloc.close();
+    });
+
+    test('AzkarBloc loads categories and filters via search events', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      final bloc = AzkarBloc()..add(const AzkarLoaded());
+
+      await expectLater(
+        bloc.stream,
+        emitsThrough(
+          predicate<AzkarState>(
+            (s) => !s.isLoading && s.allCategories.isNotEmpty,
+          ),
+        ),
+      );
+
+      final totalCount = bloc.state.allCategories.length;
+      bloc.add(const AzkarSearched('الصباح'));
+      await expectLater(
+        bloc.stream,
+        emits(
+          predicate<AzkarState>(
+            (s) =>
+                s.searchQuery == 'الصباح' &&
+                s.filteredCategories.length < totalCount,
+          ),
+        ),
+      );
+      await bloc.close();
+    });
+
+    test(
+      'RadioBloc updates selected category and search query via events',
+      () async {
+        final bloc = RadioBloc()
+          ..add(const RadioCategorySelected(RadioCategory.recitations));
+
+        await expectLater(
+          bloc.stream,
+          emits(
+            predicate<RadioState>(
+              (s) => s.selectedCategory == RadioCategory.recitations,
+            ),
+          ),
+        );
+
+        bloc.add(const RadioStationsSearched('القاهرة'));
+        await expectLater(
+          bloc.stream,
+          emits(predicate<RadioState>((s) => s.searchQuery == 'القاهرة')),
+        );
+        await bloc.close();
       },
     );
   });

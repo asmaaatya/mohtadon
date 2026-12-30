@@ -1,4 +1,4 @@
-package com.example.mohtadon
+package com.mohtadon.app
 
 import android.appwidget.AppWidgetManager
 import android.content.Context

@@ -20,6 +20,6 @@ class SplashDI {
         () => SplashRepository(di()),
       )
       ..registerLazySingleton(() => GetSplashUseCase(di()))
-      ..registerFactory(() => SplashCubit(di()));
+      ..registerFactory(() => SplashBloc(di()));
   }
 }

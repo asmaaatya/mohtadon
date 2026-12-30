@@ -5,6 +5,26 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mohtadon/features/duaa/data/models/duaa_model.dart';
 
+sealed class DuaaEvent extends Equatable {
+  const DuaaEvent();
+
+  @override
+  List<Object?> get props => [];
+}
+
+final class DuaasLoaded extends DuaaEvent {
+  const DuaasLoaded();
+}
+
+final class DuaasSearched extends DuaaEvent {
+  const DuaasSearched(this.query);
+
+  final String query;
+
+  @override
+  List<Object?> get props => [query];
+}
+
 class DuaaState extends Equatable {
   const DuaaState({
     this.allDuaas = const [],
@@ -46,10 +66,13 @@ class DuaaState extends Equatable {
   ];
 }
 
-class DuaaCubit extends Cubit<DuaaState> {
-  DuaaCubit() : super(const DuaaState());
+class DuaaBloc extends Bloc<DuaaEvent, DuaaState> {
+  DuaaBloc() : super(const DuaaState()) {
+    on<DuaasLoaded>(_onLoaded);
+    on<DuaasSearched>(_onSearched);
+  }
 
-  Future<void> loadDuaas() async {
+  Future<void> _onLoaded(DuaasLoaded event, Emitter<DuaaState> emit) async {
     if (state.allDuaas.isNotEmpty) return;
     emit(state.copyWith(isLoading: true));
     try {
@@ -73,8 +96,8 @@ class DuaaCubit extends Cubit<DuaaState> {
     }
   }
 
-  void search(String query) {
-    final trimmed = query.trim();
+  void _onSearched(DuaasSearched event, Emitter<DuaaState> emit) {
+    final trimmed = event.query.trim();
     if (trimmed.isEmpty) {
       emit(state.copyWith(searchQuery: '', filteredDuaas: state.allDuaas));
       return;

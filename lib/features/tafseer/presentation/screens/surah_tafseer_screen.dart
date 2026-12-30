@@ -4,7 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mohtadon/features/tafseer/data/models/tafseer_models.dart';
-import 'package:mohtadon/features/tafseer/presentation/controllers/tafseer_cubit.dart';
+import 'package:mohtadon/features/tafseer/presentation/bloc/tafseer_bloc.dart';
 import 'package:share_plus/share_plus.dart';
 
 class SurahTafseerScreen extends StatelessWidget {
@@ -16,12 +16,12 @@ class SurahTafseerScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final primary = Theme.of(context).primaryColor;
     return BlocProvider(
-      create: (_) => TafseerCubit()..loadSurahTafseer(surah),
+      create: (_) => TafseerBloc()..add(TafseerSurahRequested(surah)),
       child: Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
           appBar: AppBar(title: Text('تفسير سورة ${surah.name}')),
-          body: BlocBuilder<TafseerCubit, TafseerState>(
+          body: BlocBuilder<TafseerBloc, TafseerState>(
             builder: (context, state) {
               if (state.isLoadingTafseer) {
                 return const Center(child: CircularProgressIndicator());

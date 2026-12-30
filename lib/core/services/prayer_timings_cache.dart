@@ -5,7 +5,7 @@ import 'package:mohtadon/features/home/domain/use_cases/get_day_prayer_times_use
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Lightweight in-memory + SharedPreferences cache for daily prayer timings.
-/// Shared between HomeCubit and PrayerTrackerCubit so switching to the Prayer
+/// Shared between HomeBloc and PrayerTrackerBloc so switching to the Prayer
 /// Tracker tab is instant once today's timings are fetched and still works
 /// offline when cached.
 class PrayerTimingsCache {

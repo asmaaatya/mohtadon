@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:mohtadon/features/tafseer/presentation/controllers/tafseer_cubit.dart';
+import 'package:mohtadon/features/tafseer/presentation/bloc/tafseer_bloc.dart';
 import 'package:mohtadon/features/tafseer/presentation/screens/surah_tafseer_screen.dart';
 
 class TafseerSurahListScreen extends StatefulWidget {
@@ -25,7 +25,7 @@ class _TafseerSurahListScreenState extends State<TafseerSurahListScreen> {
   Widget build(BuildContext context) {
     final primary = Theme.of(context).primaryColor;
     return BlocProvider(
-      create: (_) => TafseerCubit()..loadSurahs(),
+      create: (_) => TafseerBloc()..add(const TafseerSurahsLoaded()),
       child: Builder(
         builder: (context) {
           return Directionality(
@@ -43,7 +43,9 @@ class _TafseerSurahListScreenState extends State<TafseerSurahListScreen> {
                           hintStyle: TextStyle(color: Colors.white70),
                           border: InputBorder.none,
                         ),
-                        onChanged: context.read<TafseerCubit>().searchSurahs,
+                        onChanged: (q) => context.read<TafseerBloc>().add(
+                          TafseerSurahsSearched(q),
+                        ),
                       )
                     : const Text('التفسير الميسّر'),
                 actions: [
@@ -54,14 +56,16 @@ class _TafseerSurahListScreenState extends State<TafseerSurahListScreen> {
                         _showSearch = !_showSearch;
                         if (!_showSearch) {
                           _searchController.clear();
-                          context.read<TafseerCubit>().searchSurahs('');
+                          context.read<TafseerBloc>().add(
+                            const TafseerSurahsSearched(''),
+                          );
                         }
                       });
                     },
                   ),
                 ],
               ),
-              body: BlocBuilder<TafseerCubit, TafseerState>(
+              body: BlocBuilder<TafseerBloc, TafseerState>(
                 builder: (context, state) {
                   if (state.isLoadingSurahs) {
                     return const Center(child: CircularProgressIndicator());

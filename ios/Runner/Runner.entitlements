@@ -4,7 +4,7 @@
 <dict>
 	<key>com.apple.security.application-groups</key>
 	<array>
-		<string>group.com.example.mohtadon</string>
+		<string>group.com.mohtadon.app</string>
 	</array>
 </dict>
 </plist>

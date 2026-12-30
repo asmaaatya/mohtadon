@@ -13,7 +13,7 @@ import 'package:mohtadon/core/services/services_locator.dart';
 import 'package:mohtadon/core/theme/app_color_manager.dart';
 import 'package:mohtadon/features/quran/data/models/khatma_plan_model.dart';
 import 'package:mohtadon/features/quran/data/models/quran_models.dart';
-import 'package:mohtadon/features/quran/presentation/controllers/quran_cubit.dart';
+import 'package:mohtadon/features/quran/presentation/bloc/quran_bloc.dart';
 import 'package:mohtadon/features/quran/presentation/screens/khatma_screen.dart';
 import 'package:mohtadon/features/quran/presentation/screens/quran_search_screen.dart';
 import 'package:mohtadon/features/quran/presentation/widgets/ayah_inspector_sheet.dart';
@@ -86,7 +86,7 @@ class _QuranMushafScreenState extends State<QuranMushafScreen> {
 
   Future<void> _onPageUpdated(int pageNumber, {required bool fromSwipe}) async {
     final previousPage = _currentPage;
-    unawaited(QuranCubit.saveLastReadPage(pageNumber));
+    unawaited(QuranBloc.saveLastReadPage(pageNumber));
 
     // When advancing forward through the Mushaf with an active pages-based plan,
     // automatically count the page the user just finished reading.
@@ -106,7 +106,7 @@ class _QuranMushafScreenState extends State<QuranMushafScreen> {
 
     final db = di<QuranDatabaseService>();
     final meta = await db.getPageMeta(pageNumber);
-    final saved = await QuranCubit.isPageSaved(pageNumber);
+    final saved = await QuranBloc.isPageSaved(pageNumber);
     if (!mounted) return;
     setState(() {
       _currentPage = pageNumber;
@@ -189,7 +189,7 @@ class _QuranMushafScreenState extends State<QuranMushafScreen> {
 
   Future<void> _toggleBookmark() async {
     final meta = _currentMeta;
-    final nowSaved = await QuranCubit.toggleSavedPage(
+    final nowSaved = await QuranBloc.toggleSavedPage(
       SavedQuranPageModel(
         pageNumber: _currentPage,
         soraName: meta?.soraName ?? '',

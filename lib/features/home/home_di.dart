@@ -19,6 +19,6 @@ class HomeDI {
       ..registerLazySingleton<BaseHomeRepository>(() => HomeRepository(di()))
       ..registerLazySingleton(() => GetHomeUseCase(di()))
       ..registerLazySingleton(() => GetDayPrayerTimesUseCase(di()))
-      ..registerFactory(() => HomeCubit(di(), di()));
+      ..registerFactory(() => HomeBloc(di(), di()));
   }
 }

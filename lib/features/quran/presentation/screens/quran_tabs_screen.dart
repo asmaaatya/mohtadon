@@ -4,7 +4,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mohtadon/core/services/ayah_notes_service.dart';
 import 'package:mohtadon/core/services/services_locator.dart';
-import 'package:mohtadon/features/quran/presentation/controllers/quran_cubit.dart';
+import 'package:mohtadon/features/quran/presentation/bloc/quran_bloc.dart';
 import 'package:mohtadon/features/quran/presentation/screens/quran_mushaf_screen.dart';
 import 'package:mohtadon/features/quran/presentation/screens/quran_search_screen.dart';
 
@@ -29,7 +29,7 @@ class _QuranTabsScreenState extends State<QuranTabsScreen> {
   Widget build(BuildContext context) {
     final primary = Theme.of(context).primaryColor;
     return BlocProvider(
-      create: (_) => QuranCubit()..init(),
+      create: (_) => QuranBloc()..add(const QuranInitialized()),
       child: Builder(
         builder: (context) {
           return DefaultTabController(
@@ -49,7 +49,9 @@ class _QuranTabsScreenState extends State<QuranTabsScreen> {
                             hintStyle: TextStyle(color: Colors.white70),
                             border: InputBorder.none,
                           ),
-                          onChanged: context.read<QuranCubit>().searchChapters,
+                          onChanged: (q) => context.read<QuranBloc>().add(
+                            QuranChaptersSearched(q),
+                          ),
                         )
                       : const Text('المصحف الشريف'),
                   actions: [
@@ -61,7 +63,9 @@ class _QuranTabsScreenState extends State<QuranTabsScreen> {
                           _showSearch = !_showSearch;
                           if (!_showSearch) {
                             _searchController.clear();
-                            context.read<QuranCubit>().searchChapters('');
+                            context.read<QuranBloc>().add(
+                              const QuranChaptersSearched(''),
+                            );
                           }
                         });
                       },
@@ -86,7 +90,7 @@ class _QuranTabsScreenState extends State<QuranTabsScreen> {
                     ],
                   ),
                 ),
-                body: BlocBuilder<QuranCubit, QuranState>(
+                body: BlocBuilder<QuranBloc, QuranState>(
                   builder: (context, state) {
                     if (state.isLoading) {
                       return const Center(child: CircularProgressIndicator());
@@ -175,9 +179,9 @@ class _QuranTabsScreenState extends State<QuranTabsScreen> {
                                     ),
                                   );
                                   if (!context.mounted) return;
-                                  await context
-                                      .read<QuranCubit>()
-                                      .refreshLocalData();
+                                  context.read<QuranBloc>().add(
+                                    const QuranLocalDataRefreshed(),
+                                  );
                                 },
                               ),
                             );
@@ -255,9 +259,12 @@ class _QuranTabsScreenState extends State<QuranTabsScreen> {
                                           Icons.delete_outline_rounded,
                                           color: Colors.redAccent,
                                         ),
-                                        onPressed: () => context
-                                            .read<QuranCubit>()
-                                            .removeSavedPage(saved.pageNumber),
+                                        onPressed: () =>
+                                            context.read<QuranBloc>().add(
+                                              QuranSavedPageRemoved(
+                                                saved.pageNumber,
+                                              ),
+                                            ),
                                       ),
                                       onTap: () async {
                                         await Navigator.of(context).push(
@@ -268,9 +275,9 @@ class _QuranTabsScreenState extends State<QuranTabsScreen> {
                                           ),
                                         );
                                         if (!context.mounted) return;
-                                        await context
-                                            .read<QuranCubit>()
-                                            .refreshLocalData();
+                                        context.read<QuranBloc>().add(
+                                          const QuranLocalDataRefreshed(),
+                                        );
                                       },
                                     ),
                                   );

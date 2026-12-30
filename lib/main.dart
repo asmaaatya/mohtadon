@@ -8,6 +8,7 @@ import 'package:mohtadon/features/splash/splash.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  Bloc.observer = AppBlocObserver();
   await initializeDateFormatting('ar', null);
   ServicesLocator().init();
   await di<KhatmaService>().init();
@@ -46,11 +47,12 @@ class MyApp extends StatelessWidget {
       child: MultiBlocProvider(
         providers: [
           BlocProvider(
-            create: (context) =>
-                AppThemeCubit(CacheHelper.get(key: 'isDark') ?? false),
+            create: (context) => ThemeBloc(
+              initialIsDark: (CacheHelper.get(key: 'isDark') as bool?) ?? false,
+            ),
           ),
         ],
-        child: BlocBuilder<AppThemeCubit, AppThemeState>(
+        child: BlocBuilder<ThemeBloc, ThemeState>(
           builder: (context, state) {
             return Directionality(
               textDirection: TextDirection.rtl,
@@ -59,7 +61,7 @@ class MyApp extends StatelessWidget {
                 theme: MohtadonTheme.light(),
                 darkTheme: MohtadonTheme.dark(),
                 themeMode: state.isDark ? ThemeMode.dark : ThemeMode.light,
-                home: SplashScreen(),
+                home: const SplashScreen(),
               ),
             );
           },

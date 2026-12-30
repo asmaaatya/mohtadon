@@ -5,6 +5,26 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mohtadon/features/names_of_allah/data/models/name_of_allah_model.dart';
 
+sealed class NamesOfAllahEvent extends Equatable {
+  const NamesOfAllahEvent();
+
+  @override
+  List<Object?> get props => [];
+}
+
+final class NamesOfAllahLoaded extends NamesOfAllahEvent {
+  const NamesOfAllahLoaded();
+}
+
+final class NamesOfAllahSearched extends NamesOfAllahEvent {
+  const NamesOfAllahSearched(this.query);
+
+  final String query;
+
+  @override
+  List<Object?> get props => [query];
+}
+
 class NamesOfAllahState extends Equatable {
   const NamesOfAllahState({
     this.allNames = const [],
@@ -36,10 +56,16 @@ class NamesOfAllahState extends Equatable {
   List<Object?> get props => [allNames, filteredNames, isLoading, errorMessage];
 }
 
-class NamesOfAllahCubit extends Cubit<NamesOfAllahState> {
-  NamesOfAllahCubit() : super(const NamesOfAllahState());
+class NamesOfAllahBloc extends Bloc<NamesOfAllahEvent, NamesOfAllahState> {
+  NamesOfAllahBloc() : super(const NamesOfAllahState()) {
+    on<NamesOfAllahLoaded>(_onLoaded);
+    on<NamesOfAllahSearched>(_onSearched);
+  }
 
-  Future<void> loadNames() async {
+  Future<void> _onLoaded(
+    NamesOfAllahLoaded event,
+    Emitter<NamesOfAllahState> emit,
+  ) async {
     if (state.allNames.isNotEmpty) return;
     emit(state.copyWith(isLoading: true));
     try {
@@ -64,8 +90,11 @@ class NamesOfAllahCubit extends Cubit<NamesOfAllahState> {
     }
   }
 
-  void search(String query) {
-    final trimmed = query.trim();
+  void _onSearched(
+    NamesOfAllahSearched event,
+    Emitter<NamesOfAllahState> emit,
+  ) {
+    final trimmed = event.query.trim();
     if (trimmed.isEmpty) {
       emit(state.copyWith(filteredNames: state.allNames));
       return;

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:mohtadon/core/theme/app_color_manager.dart';
-import 'package:mohtadon/features/quran/presentation/controllers/quran_cubit.dart';
+import 'package:mohtadon/features/quran/presentation/bloc/quran_bloc.dart';
 import 'package:mohtadon/features/quran/presentation/screens/khatma_screen.dart';
 import 'package:mohtadon/features/quran/presentation/screens/quran_mushaf_screen.dart';
 import 'package:mohtadon/features/quran/presentation/screens/quran_search_screen.dart';
@@ -19,7 +19,7 @@ class QuranOptionsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final primary = Theme.of(context).primaryColor;
     return BlocProvider(
-      create: (_) => QuranCubit()..init(),
+      create: (_) => QuranBloc()..add(const QuranInitialized()),
       child: Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
@@ -40,7 +40,7 @@ class QuranOptionsScreen extends StatelessWidget {
               ),
             ],
           ),
-          body: BlocBuilder<QuranCubit, QuranState>(
+          body: BlocBuilder<QuranBloc, QuranState>(
             builder: (context, state) {
               return SingleChildScrollView(
                 padding: EdgeInsets.all(20.w),
@@ -58,7 +58,9 @@ class QuranOptionsScreen extends StatelessWidget {
                           ),
                         );
                         if (!context.mounted) return;
-                        await context.read<QuranCubit>().refreshLocalData();
+                        context.read<QuranBloc>().add(
+                          const QuranLocalDataRefreshed(),
+                        );
                       },
                       borderRadius: BorderRadius.circular(22.r),
                       child: Container(
@@ -154,7 +156,9 @@ class QuranOptionsScreen extends StatelessWidget {
                           ),
                         );
                         if (!context.mounted) return;
-                        await context.read<QuranCubit>().refreshLocalData();
+                        context.read<QuranBloc>().add(
+                          const QuranLocalDataRefreshed(),
+                        );
                       },
                     ),
                     SizedBox(height: 14.h),

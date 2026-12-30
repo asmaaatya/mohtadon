@@ -3,6 +3,31 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mohtadon/features/reciters/data/models/reciter_models.dart';
 
+sealed class RecitersEvent extends Equatable {
+  const RecitersEvent();
+
+  @override
+  List<Object?> get props => [];
+}
+
+final class RecitersRequested extends RecitersEvent {
+  const RecitersRequested({this.forceRefresh = false});
+
+  final bool forceRefresh;
+
+  @override
+  List<Object?> get props => [forceRefresh];
+}
+
+final class RecitersSearched extends RecitersEvent {
+  const RecitersSearched(this.query);
+
+  final String query;
+
+  @override
+  List<Object?> get props => [query];
+}
+
 class RecitersState extends Equatable {
   const RecitersState({
     this.allReciters = const [],
@@ -39,14 +64,20 @@ class RecitersState extends Equatable {
   ];
 }
 
-class RecitersCubit extends Cubit<RecitersState> {
-  RecitersCubit({Dio? dio}) : _dio = dio ?? Dio(), super(const RecitersState());
+class RecitersBloc extends Bloc<RecitersEvent, RecitersState> {
+  RecitersBloc({Dio? dio}) : _dio = dio ?? Dio(), super(const RecitersState()) {
+    on<RecitersRequested>(_onRequested);
+    on<RecitersSearched>(_onSearched);
+  }
 
   final Dio _dio;
   static List<ReciterModel>? _cachedReciters;
 
-  Future<void> loadReciters({bool forceRefresh = false}) async {
-    if (!forceRefresh && _cachedReciters != null) {
+  Future<void> _onRequested(
+    RecitersRequested event,
+    Emitter<RecitersState> emit,
+  ) async {
+    if (!event.forceRefresh && _cachedReciters != null) {
       emit(
         state.copyWith(
           allReciters: _cachedReciters,
@@ -87,8 +118,8 @@ class RecitersCubit extends Cubit<RecitersState> {
     }
   }
 
-  void search(String query) {
-    final trimmed = query.trim();
+  void _onSearched(RecitersSearched event, Emitter<RecitersState> emit) {
+    final trimmed = event.query.trim();
     if (trimmed.isEmpty) {
       emit(state.copyWith(filteredReciters: state.allReciters));
       return;
